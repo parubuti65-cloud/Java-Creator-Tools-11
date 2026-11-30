@@ -273,9 +273,9 @@ export const UI_COPY = {
     brand: 'CreatorJava Studio',
     navTools: '6 Tools',
     navSkills: '11 Skills',
-    navAndroid: 'Android Project',
+    navAndroid: 'Android & Win11',
     navHistory: 'History & Backup',
-    downloadZip: 'Download ZIP',
+    downloadZip: 'Android ZIP',
     heroTitle: '6 Java Creator Tools & 11 Skills for Code On The Go',
     heroSubtitle:
       'Complete Telugu + English YouTube creator suite. Test every tool live with Gemini AI, inspect the migrated Java/XML/Gradle codebase, and download a single ready-to-build ZIP for Code On The Go.',
@@ -297,9 +297,9 @@ export const UI_COPY = {
     brand: 'CreatorJava Studio',
     navTools: '6 టూల్స్',
     navSkills: '11 స్కిల్స్',
-    navAndroid: 'ఆండ్రాయిడ్ ప్రాజెక్ట్',
+    navAndroid: 'ఆండ్రాయిడ్ & Win11',
     navHistory: 'హిస్టరీ & బ్యాకప్',
-    downloadZip: 'ZIP డౌన్‌లోడ్',
+    downloadZip: 'Android ZIP',
     heroTitle: 'Code On The Go కోసం 6 Java టూల్స్ & 11 స్కిల్స్',
     heroSubtitle:
       'తెలుగు + ఇంగ్లీష్ యూట్యూబ్ క్రియేటర్ సూట్. అన్ని టూల్స్‌ను ఇక్కడే లైవ్‌లో ఉపయోగించి, పూర్తి Java, XML, Gradle కోడ్‌ను ఒకే ZIP ఫైల్‌గా Code On The Go కోసం డౌన్‌లోడ్ చేసుకోండి.',

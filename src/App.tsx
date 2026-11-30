@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { downloadCodeOnTheGoZip } from './android/zipBuilder';
+import { downloadCodeOnTheGoZip, downloadWin11DesktopZip } from './android/zipBuilder';
 import { AndroidProjectExplorer } from './components/AndroidProjectExplorer';
 import { HistoryBackupView } from './components/HistoryBackupView';
 import { SkillsDirectory } from './components/SkillsDirectory';
@@ -33,6 +33,7 @@ export default function App() {
     }
   });
   const [isBuildingZip, setIsBuildingZip] = useState(false);
+  const [isBuildingWin11Zip, setIsBuildingWin11Zip] = useState(false);
   const [zipToast, setZipToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -101,6 +102,23 @@ export default function App() {
       setZipToast(err instanceof Error ? err.message : 'ZIP generation failed');
     } finally {
       setIsBuildingZip(false);
+    }
+  };
+
+  const handleDownloadWin11Zip = async () => {
+    setIsBuildingWin11Zip(true);
+    setZipToast(null);
+    try {
+      const result = await downloadWin11DesktopZip();
+      setZipToast(
+        locale === 'te'
+          ? `${result.filename} డౌన్‌లోడ్ అయింది (${result.fileCount} ఫైల్స్ — Windows 11లో build-win11-x64-exe.bat రన్ చేయండి)`
+          : `Downloaded ${result.filename} (${result.fileCount} files — run build-win11-x64-exe.bat on Windows 11)`
+      );
+    } catch (err: unknown) {
+      setZipToast(err instanceof Error ? err.message : 'Win11 ZIP generation failed');
+    } finally {
+      setIsBuildingWin11Zip(false);
     }
   };
 
@@ -212,6 +230,8 @@ export default function App() {
             locale={locale}
             onDownloadZip={handleDownloadZip}
             isBuildingZip={isBuildingZip}
+            onDownloadWin11Zip={handleDownloadWin11Zip}
+            isBuildingWin11Zip={isBuildingWin11Zip}
           />
         )}
 
