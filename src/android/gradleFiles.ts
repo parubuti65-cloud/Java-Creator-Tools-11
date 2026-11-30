@@ -143,6 +143,10 @@ dependencies {
             android:name=".ui.HistoryBackupActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.HelpGuideActivity"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="\${applicationId}.fileprovider"
@@ -231,6 +235,8 @@ dependencies {
     <string name="open_latest_fmt">Open Latest: %1$s</string>
     <string name="favorites_filter_all">All</string>
     <string name="favorites_filter_starred">Starred</string>
+    <string name="open_help_btn">Help: How to Use APK (తెలుగు + EN)</string>
+    <string name="help_guide_title">APK Help Guide</string>
 </resources>
 `,
     },
@@ -267,6 +273,8 @@ dependencies {
     <string name="open_latest_fmt">చివరి ఫలితం: %1$s</string>
     <string name="favorites_filter_all">అన్నీ</string>
     <string name="favorites_filter_starred">స్టార్ చేసినవి</string>
+    <string name="open_help_btn">హెల్ప్: APK ఎలా వాడాలి?</string>
+    <string name="help_guide_title">APK యూజర్ గైడ్ (హెల్ప్)</string>
 </resources>
 `,
     },
@@ -575,7 +583,15 @@ dependencies {
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
             android:text="@string/open_backup_btn" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnOpenHelp"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/open_help_btn" />
 
     </LinearLayout>
 </ScrollView>
@@ -1179,11 +1195,92 @@ dependencies {
 `,
     },
     {
+      path: 'app/src/main/res/layout/activity_help_guide.xml',
+      language: 'xml',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface_bg"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbarHelp"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/surface_card"
+        app:navigationIcon="?attr/homeAsUpIndicator"
+        app:title="@string/help_guide_title"
+        app:titleTextColor="@color/ink_primary" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/surface_border"
+                app:strokeWidth="1dp">
+
+                <TextView
+                    android:id="@+id/tvHelpContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingMultiplier="1.38"
+                    android:padding="16dp"
+                    android:textColor="@color/ink_primary"
+                    android:textIsSelectable="true"
+                    android:textSize="14sp" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCopyHelp"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/copy_btn" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnShareHelp"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/share_btn" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
+`,
+    },
+    {
       path: 'README.md',
       language: 'markdown',
       content: `# CreatorJava Studio — Code On The Go (Android Java + XML + Gradle)
 
 Complete Java migration of 6 Python Creator Tools and 11 Creator Skills with Telugu + English support, SharedPreferences Local History, JSON Backup & Restore, Android \`PdfDocument\` export, and \`FileProvider\` Share Intents.
+
+> Read **\`HELP.md\`** (or tap **Help: How to Use APK** inside the app) for a complete Telugu + English user guide.
 
 ## Build in Code On The Go
 1. Download and extract \`CreatorStudioJava-CodeOnTheGo.zip\` into a **new empty folder** on your Android device storage (avoid overwriting an older \`build/\` or \`.gradle/\` cache).
@@ -1201,6 +1298,30 @@ Complete Java migration of 6 Python Creator Tools and 11 Creator Skills with Tel
 
 ## 11 Creator Skills -> \`skills/SkillRegistry.java\`
 All 11 skills are registered in \`SkillRegistry.getAllSkills()\` with bilingual Telugu & English descriptions and directives.
+`,
+    },
+    {
+      path: 'HELP.md',
+      language: 'markdown',
+      content: `# CreatorJava Studio APK — యూజర్ గైడ్ (Help Guide)
+
+## 1. APK ఇన్‌స్టాల్ & భాష
+- Code On The Goలో బిల్డ్ చేసి ఫోన్‌లో **Install** చేయండి.
+- హోమ్ స్క్రీన్ పైభాగంలో **తెలుగు / EN** బటన్‌తో భాష మార్చండి.
+
+## 2. 6 టూల్స్ ఎలా వాడాలి?
+1. **AI Script Writer**: Topic + Duration ఇచ్చి **Load Sample** లేదా **Generate Output** నొక్కండి. Hook, Beats, CTA వస్తాయి.
+2. **SEO & Title Generator**: Topic + Keyword ఇస్తే అధిక CTR టైటిల్స్, కీవర్డ్స్, మరియు చాప్టర్ టైమ్‌స్టాంప్స్ వస్తాయి.
+3. **Shorts Planner**: 60s లోపు వీడియో ఐడియా ఇస్తే 9:16 స్టోరీబోర్డ్ + Loop Ending తయారవుతుంది.
+4. **Channel Audit**: Subscribers, Views, CTR %, Retention % ఎంటర్ చేస్తే Health Score (0-100) + 14 రోజుల ప్లాన్ వస్తుంది.
+5. **Comment Assistant**: వ్యూయర్ కామెంట్ పేస్ట్ చేస్తే Telugu, Tenglish, English రిప్లైలు + Pinned Poll వస్తాయి.
+6. **Local History & Backup**: ప్రతి అవుట్‌పుట్ ఆటోమేటిక్‌గా SharedPreferences లో సేవ్ అవుతుంది. **Star**, **Backup JSON**, **Restore** వాడవచ్చు.
+
+## 3. Copy, Share, Save PDF & Share PDF
+- **Copy**: క్లిప్‌బోర్డ్‌లోకి కాపీ చేసి ఎక్కడైనా పేస్ట్ చేయండి.
+- **Share**: WhatsApp / Telegram / Notes లో షేర్ చేయండి.
+- **Save PDF**: మీ ఫోన్ \`Downloads\` ఫోల్డర్‌లో A4 PDF సేవ్ చేయండి.
+- **Share PDF**: తయారైన PDF ఫైల్‌ను నేరుగా షేర్ చేయండి.
 `,
     },
   ];

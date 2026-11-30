@@ -59,6 +59,9 @@ public class MainActivity extends AppCompatActivity {
 
         btnOpenLatest.setOnClickListener(v ->
                 startActivity(new Intent(this, HistoryBackupActivity.class)));
+
+        findViewById(R.id.btnOpenHelp).setOnClickListener(v ->
+                startActivity(new Intent(this, HelpGuideActivity.class)));
     }
 
     @Override
@@ -817,6 +820,70 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryV
             btnPdf = itemView.findViewById(R.id.btnEntryPdf);
             btnDelete = itemView.findViewById(R.id.btnEntryDelete);
         }
+    }
+}
+`,
+    },
+    {
+      path: 'app/src/main/java/com/creatorstudio/telugu/ui/HelpGuideActivity.java',
+      language: 'java',
+      content: String.raw`package com.creatorstudio.telugu.ui;
+
+import android.os.Bundle;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.appcompat.app.AppCompatActivity;
+import com.creatorstudio.telugu.R;
+import com.creatorstudio.telugu.export.ShareHelper;
+import com.google.android.material.appbar.MaterialToolbar;
+
+public class HelpGuideActivity extends AppCompatActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_help_guide);
+
+        MaterialToolbar toolbar = findViewById(R.id.toolbarHelp);
+        toolbar.setNavigationOnClickListener(v -> finish());
+
+        String guideText = buildGuideText();
+        TextView tvHelp = findViewById(R.id.tvHelpContent);
+        tvHelp.setText(guideText);
+
+        findViewById(R.id.btnCopyHelp).setOnClickListener(v -> {
+            ShareHelper.copyToClipboard(this, "CreatorJava Studio Help", guideText);
+            Toast.makeText(this, "Help guide copied", Toast.LENGTH_SHORT).show();
+        });
+
+        findViewById(R.id.btnShareHelp).setOnClickListener(v ->
+                ShareHelper.shareText(this, "CreatorJava Studio — APK Help Guide", guideText));
+    }
+
+    private String buildGuideText() {
+        return "CreatorJava Studio APK — యూజర్ గైడ్ (Help Guide)\n"
+                + "================================================\n\n"
+                + "1. భాష మార్చడం (Language Switch):\n"
+                + "• హోమ్ స్క్రీన్ పైభాగంలో 'తెలుగు / EN' బటన్ నొక్కి యాప్ భాష మార్చవచ్చు.\n"
+                + "• ప్రతి టూల్‌లో Telugu + English / తెలుగు / English ఆప్షన్లు ఉంటాయి.\n\n"
+                + "2. 6 టూల్స్ ఎలా వాడాలి (How to Use the 6 Tools):\n"
+                + "• 01 AI Script Writer: Topic, Duration రాసి 'Load Sample' లేదా 'Generate Output' నొక్కండి. Hook, Beats, CTA వస్తాయి.\n"
+                + "• 02 SEO & Title Generator: Topic + Keyword ఇస్తే అధిక CTR టైటిల్స్, కీవర్డ్స్ & చాప్టర్ టైమ్‌స్టాంప్స్ తయారవుతాయి.\n"
+                + "• 03 Shorts Planner: 60s వీడియో ఐడియా ఇస్తే 9:16 స్టోరీబోర్డ్ మరియు Loop Ending వస్తుంది.\n"
+                + "• 04 Channel Audit: Subscribers, Views, CTR %, Retention % ఎంటర్ చేస్తే 0-100 Health Score & 14-day ప్లాన్ ఇస్తుంది.\n"
+                + "• 05 Comment Assistant: వ్యూయర్ కామెంట్ పేస్ట్ చేస్తే Telugu, Tenglish, English రిప్లైలు & Pinned Poll వస్తాయి.\n"
+                + "• 06 Local History & Backup: ప్రతి రిజల్ట్ ఆటోమేటిక్‌గా SharedPreferences లో సేవ్ అవుతుంది.\n\n"
+                + "3. 11 Creator Skills:\n"
+                + "• టూల్ లోపల 'Select Skills' నొక్కి కావాల్సిన స్కిల్స్ ఎంచుకోవచ్చు.\n"
+                + "• హోమ్ స్క్రీన్‌లో 'Explore 11 Creator Skills' ద్వారా అన్ని స్కిల్స్ చూడవచ్చు.\n\n"
+                + "4. Copy, Share, Save PDF & Share PDF:\n"
+                + "• Copy: క్లిప్‌బోర్డ్‌లోకి కాపీ చేస్తుంది.\n"
+                + "• Share: WhatsApp / Telegram / Notes లో షేర్ చేస్తుంది.\n"
+                + "• Save PDF: ఫోన్ Downloads ఫోల్డర్‌లో A4 PDF సేవ్ చేస్తుంది.\n"
+                + "• Share PDF: PDF ఫైల్‌ను నేరుగా షేర్ చేస్తుంది.\n\n"
+                + "5. Star, Backup JSON & Restore:\n"
+                + "• ముఖ్యమైన ఎంట్రీలను '☆ Star' నొక్కి సేవ్ చేసుకోండి ('All / Starred' ఫిల్టర్).\n"
+                + "• 'Backup JSON' నొక్కి డేటా బ్యాకప్ చేయండి; కొత్త ఫోన్‌లో 'Restore' ద్వారా తిరిగి తెచ్చుకోండి.\n";
     }
 }
 `,

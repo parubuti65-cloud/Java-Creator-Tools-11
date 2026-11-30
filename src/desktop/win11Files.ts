@@ -1451,7 +1451,7 @@ application {
 `,
     },
     {
-      path: 'README-WIN11.md',
+      path: 'README.md',
       language: 'markdown',
       content: `# CreatorJava Studio — Windows 11 64-bit (.exe Builder)
 
@@ -1469,6 +1469,18 @@ Zero-dependency Java 17 Swing Desktop edition of all **6 Creator Tools** & **11 
 
 ## Option 3: Single Setup Installer (.exe)
 - Install WiX Toolset 3.x and run **\`build-win11-installer-exe.bat\`** to produce \`CreatorJavaStudio-1.0.0.exe\`.
+`,
+    },
+    {
+      path: 'HELP.md',
+      language: 'markdown',
+      content: `# CreatorJava Studio — Windows 11 & APK Help Guide (తెలుగు + English)
+
+## Windows 11 64-bit App ఎలా వాడాలి?
+1. \`build-win11-x64-exe.bat\` డబుల్-క్లిక్ చేసి \`CreatorJavaStudio.exe\` తయారు చేయండి (లేదా \`run-win11.bat\` తో వెంటనే ఓపెన్ చేయండి).
+2. **6 Java Creator Tools** ట్యాబ్‌లో టూల్ ఎంచుకొని **Load Sample** -> **Generate Output** నొక్కండి.
+3. **Copy**, **Save .TXT**, లేదా **Print / Save PDF** (Microsoft Print to PDF) ఉపయోగించి సేవ్ చేయండి.
+4. **Local History & JSON Backup** ట్యాబ్‌లో Star, Backup JSON, మరియు Restore JSON వాడవచ్చు (Android APK బ్యాకప్‌తో 100% compatible).
 `,
     },
   ];
