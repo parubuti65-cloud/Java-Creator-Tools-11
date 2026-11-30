@@ -1,0 +1,6 @@
+{
+  "name": "CreatorJava Studio",
+  "description": "Telugu & English YouTube Creator Studio with 6 Java tool engines, 11 creator skills, live Gemini AI workflows, and a one-click Code On The Go Android Java Gradle ZIP builder.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
