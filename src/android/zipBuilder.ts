@@ -27,7 +27,7 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
 
 export async function downloadCodeOnTheGoZip(): Promise<{ filename: string; fileCount: number }> {
   const zip = new JSZip();
-  const rootFolder = zip.folder('CreatorStudioJava');
+  const rootFolder = zip.folder('RSRiya');
   const files = getAllAndroidProjectFiles();
 
   if (!rootFolder) {
@@ -38,13 +38,23 @@ export async function downloadCodeOnTheGoZip(): Promise<{ filename: string; file
     rootFolder.file(file.path, file.content);
   }
 
+  try {
+    const imgResp = await fetch('/src/assets/images/apk_help_workflow_1796050361176.jpg');
+    if (imgResp.ok) {
+      const imgBuffer = await imgResp.arrayBuffer();
+      rootFolder.file('app/src/main/res/drawable/help_apk_workflow.jpg', imgBuffer);
+    }
+  } catch {
+    // Optional drawable fallback handled dynamically in HelpGuideActivity
+  }
+
   const blob = await zip.generateAsync({
     type: 'blob',
     compression: 'DEFLATE',
     compressionOptions: { level: 6 },
   });
 
-  const filename = 'CreatorStudioJava-CodeOnTheGo.zip';
+  const filename = 'RSRiya-CodeOnTheGo.zip';
   triggerBlobDownload(blob, filename);
   return { filename, fileCount: files.length };
 }

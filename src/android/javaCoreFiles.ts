@@ -710,6 +710,1015 @@ public final class ShareHelper {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         context.startActivity(Intent.createChooser(intent, "Share PDF Document"));
     }
+
+    public static void shareVideoFile(Context context, File mp4File, String subject) {
+        Uri uri = FileProvider.getUriForFile(
+                context,
+                context.getPackageName() + ".fileprovider",
+                mp4File
+        );
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("video/mp4");
+        intent.putExtra(Intent.EXTRA_SUBJECT, subject);
+        intent.putExtra(Intent.EXTRA_STREAM, uri);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        context.startActivity(Intent.createChooser(intent, "Share MP4 Video"));
+    }
+}
+`,
+    },
+    {
+      path: 'app/src/main/java/com/creatorstudio/telugu/export/PromptVideoEncoder.java',
+      language: 'java',
+      content: String.raw`package com.creatorstudio.telugu.export;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.PaintFlagsDrawFilter;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.media.ExifInterface;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
+import android.net.Uri;
+import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.view.Surface;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Offline Prompt & Photo-to-MP4 Video Encoder with Synth Sound & Optional Offline TTS Voice (Zero API Key).
+ */
+public final class PromptVideoEncoder {
+
+    public static final int SOUND_CHIME = 0;
+    public static final int SOUND_BEAT = 1;
+    public static final int SOUND_VOICE_AND_MUSIC = 2;
+    public static final int SOUND_SILENT = 3;
+    public static final int SOUND_CUSTOM = 4;
+
+    public static final int VFX_FIRE = 0;
+    public static final int VFX_NEON = 1;
+    public static final int VFX_CLEAN = 2;
+
+    private static final int SAMPLE_RATE = 44100;
+    private static final int VIDEO_FPS = 30;
+    private static final long FRAME_DURATION_US = 33_333L;
+
+    public static final class Scene {
+        public final String label;
+        public final String heading;
+        public final String caption;
+
+        public Scene(String label, String heading, String caption) {
+            this.label = label;
+            this.heading = heading;
+            this.caption = caption;
+        }
+    }
+
+    private static final class AudioPacket {
+        final byte[] data;
+        final int flags;
+        final long ptsUs;
+
+        AudioPacket(byte[] data, int flags, long ptsUs) {
+            this.data = data;
+            this.flags = flags;
+            this.ptsUs = ptsUs;
+        }
+    }
+
+    private static final class EncodedAudioTrack {
+        final MediaFormat format;
+        final List<AudioPacket> packets;
+
+        EncodedAudioTrack(MediaFormat format, List<AudioPacket> packets) {
+            this.format = format;
+            this.packets = packets;
+        }
+    }
+
+    private PromptVideoEncoder() {}
+
+    public static List<Scene> buildScenesFromPrompt(String prompt, boolean teluguMode) {
+        String clean = (prompt == null || prompt.trim().isEmpty())
+                ? "Code On The Go లో Android App Build చేయడం ఎలా?"
+                : prompt.trim();
+        String[] parts = clean.split("[.!?\\n|]+");
+        List<String> valid = new ArrayList<>();
+        for (String p : parts) {
+            if (!p.trim().isEmpty()) valid.add(p.trim());
+        }
+        String topic = valid.isEmpty() ? clean : valid.get(0);
+        String beat1 = valid.size() > 1
+                ? valid.get(1)
+                : (teluguMode ? "మొదటి 3 సెకన్లలోనే బలమైన హుక్ మరియు స్పష్టమైన ఉదాహరణ." : "Start with a 3-second hook and clear visual proof.");
+        String beat2 = valid.size() > 2
+                ? valid.get(2)
+                : (teluguMode ? "ప్రతి స్టెప్‌ను స్క్రీన్ క్యాప్షన్లతో వివరించండి." : "Walk through each step with crisp captions.");
+        String cta = teluguMode
+                ? "వీడియో నచ్చితే Save & Share చేసి సబ్‌స్క్రైబ్ చేయండి!"
+                : "Save, share, and subscribe for the next Telugu + English guide!";
+
+        List<Scene> scenes = new ArrayList<>();
+        scenes.add(new Scene("01 · HOOK (0-3s)", topic, teluguMode ? "పూర్తి గైడ్ ఇప్పుడే చూద్దాం!" : "Zero API Key Offline Video"));
+        scenes.add(new Scene("02 · CORE IDEA", teluguMode ? "ముఖ్యమైన స్టెప్ #1" : "Key Insight", beat1));
+        scenes.add(new Scene("03 · WALKTHROUGH", teluguMode ? "స్టెప్-బై-స్టెప్" : "Step-by-Step Flow", beat2));
+        scenes.add(new Scene("04 · LOOP & CTA", teluguMode ? "తదుపరి యాక్షన్" : "Follow & Share", cta));
+        return scenes;
+    }
+
+    public static Bitmap loadScaledBitmap(Context context, Uri uri, int maxDim) {
+        if (uri == null) return null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+                if (in == null) return null;
+                BitmapFactory.decodeStream(in, null, bounds);
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+            int sampleSize = 1;
+            int w = bounds.outWidth;
+            int h = bounds.outHeight;
+            while ((w / (sampleSize * 2)) >= maxDim && (h / (sampleSize * 2)) >= maxDim) {
+                sampleSize *= 2;
+            }
+
+            BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+            decodeOpts.inSampleSize = sampleSize;
+            decodeOpts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            Bitmap decoded;
+            try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+                if (in == null) return null;
+                decoded = BitmapFactory.decodeStream(in, null, decodeOpts);
+            }
+            if (decoded == null) return null;
+
+            int rotation = 0;
+            try (InputStream exifIn = context.getContentResolver().openInputStream(uri)) {
+                if (exifIn != null) {
+                    ExifInterface exif = new ExifInterface(exifIn);
+                    int ori = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+                    if (ori == ExifInterface.ORIENTATION_ROTATE_90) rotation = 90;
+                    else if (ori == ExifInterface.ORIENTATION_ROTATE_180) rotation = 180;
+                    else if (ori == ExifInterface.ORIENTATION_ROTATE_270) rotation = 270;
+                }
+            } catch (Exception ignored) {
+            }
+
+            if (rotation != 0) {
+                Matrix m = new Matrix();
+                m.postRotate(rotation);
+                Bitmap rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.getWidth(), decoded.getHeight(), m, true);
+                if (rotated != decoded) decoded.recycle();
+                return rotated;
+            }
+            return decoded;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    public static File renderPromptVideo(
+            Context context,
+            List<Scene> scenes,
+            List<Bitmap> photos,
+            boolean portraitShorts,
+            int secondsPerScene,
+            int soundMode,
+            boolean teluguVoice
+    ) throws IOException {
+        return renderPromptVideo(context, scenes, photos, portraitShorts, secondsPerScene, soundMode, teluguVoice, VFX_FIRE);
+    }
+
+    public static File renderPromptVideo(
+            Context context,
+            List<Scene> scenes,
+            List<Bitmap> photos,
+            boolean portraitShorts,
+            int secondsPerScene,
+            int soundMode,
+            boolean teluguVoice,
+            int vfxStyle
+    ) throws IOException {
+        return renderPromptVideo(context, scenes, photos, portraitShorts, secondsPerScene, soundMode, teluguVoice, vfxStyle, false, null);
+    }
+
+    public static File renderPromptVideo(
+            Context context,
+            List<Scene> scenes,
+            List<Bitmap> photos,
+            boolean portraitShorts,
+            int secondsPerScene,
+            int soundMode,
+            boolean teluguVoice,
+            int vfxStyle,
+            boolean fullPhotoOnly,
+            File customAudioFile
+    ) throws IOException {
+        return renderPromptVideo(context, scenes, photos, portraitShorts, secondsPerScene, soundMode, teluguVoice, vfxStyle, fullPhotoOnly, customAudioFile, true);
+    }
+
+    public static File renderPromptVideo(
+            Context context,
+            List<Scene> scenes,
+            List<Bitmap> photos,
+            boolean portraitShorts,
+            int secondsPerScene,
+            int soundMode,
+            boolean teluguVoice,
+            int vfxStyle,
+            boolean fullPhotoOnly,
+            File customAudioFile,
+            boolean fullHd1080p
+    ) throws IOException {
+        File outDir = new File(context.getCacheDir(), "videos");
+        if (!outDir.exists() && !outDir.mkdirs()) {
+            throw new IOException("Unable to create videos directory");
+        }
+        File mp4File = new File(outDir, "rs_riya_video_" + System.currentTimeMillis() + ".mp4");
+
+        int totalSeconds = Math.max(4, scenes.size() * secondsPerScene);
+        EncodedAudioTrack encodedAudio = null;
+        if (soundMode != SOUND_SILENT) {
+            try {
+                short[] pcm = buildPcmAudioTrack(context, scenes, secondsPerScene, totalSeconds, soundMode, teluguVoice, customAudioFile);
+                encodedAudio = encodePcmToAac(pcm);
+            } catch (Exception ignored) {
+                encodedAudio = null;
+            }
+        }
+
+        if (fullHd1080p) {
+            try {
+                int w1080 = portraitShorts ? 1080 : 1920;
+                int h1080 = portraitShorts ? 1920 : 1080;
+                encodeVideoToMp4(mp4File, w1080, h1080, 10_000_000, scenes, photos, portraitShorts, secondsPerScene, vfxStyle, fullPhotoOnly, encodedAudio);
+                return mp4File;
+            } catch (Exception ignored) {
+                if (mp4File.exists()) mp4File.delete();
+            }
+        }
+
+        int w720 = portraitShorts ? 720 : 1280;
+        int h720 = portraitShorts ? 1280 : 720;
+        encodeVideoToMp4(mp4File, w720, h720, 6_000_000, scenes, photos, portraitShorts, secondsPerScene, vfxStyle, fullPhotoOnly, encodedAudio);
+        return mp4File;
+    }
+
+    private static void encodeVideoToMp4(
+            File mp4File,
+            int width,
+            int height,
+            int bitrate,
+            List<Scene> scenes,
+            List<Bitmap> photos,
+            boolean portraitShorts,
+            int secondsPerScene,
+            int vfxStyle,
+            boolean fullPhotoOnly,
+            EncodedAudioTrack encodedAudio
+    ) throws IOException {
+        int fps = VIDEO_FPS;
+        int framesPerScene = Math.max(fps, secondsPerScene * fps);
+        int totalFrames = scenes.size() * framesPerScene;
+
+        MediaFormat format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height);
+        format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+        format.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
+        format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
+        format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+        try {
+            format.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR);
+        } catch (Exception ignored) {}
+
+        MediaCodec codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+        codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+        Surface inputSurface = codec.createInputSurface();
+        codec.start();
+
+        MediaMuxer muxer = new MediaMuxer(mp4File.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+        MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
+        long[] muxerState = new long[]{-1L, 0L, -1L}; // [videoTrackIndex, started(0/1), lastVideoPtsUs]
+
+        try {
+            for (int f = 0; f < totalFrames; f++) {
+                int sIdx = Math.min(scenes.size() - 1, f / framesPerScene);
+                float progress = (float) (f % framesPerScene) / (float) framesPerScene;
+                Bitmap scenePhoto = (photos != null && !photos.isEmpty())
+                        ? photos.get(sIdx % photos.size())
+                        : null;
+
+                Canvas canvas = inputSurface.lockCanvas(null);
+                try {
+                    drawScene(canvas, width, height, scenes.get(sIdx), scenePhoto, sIdx, scenes.size(), progress, secondsPerScene, portraitShorts, vfxStyle, fullPhotoOnly);
+                } finally {
+                    inputSurface.unlockCanvasAndPost(canvas);
+                }
+
+                drainVideoEncoder(codec, muxer, bufferInfo, muxerState, encodedAudio, false);
+            }
+
+            codec.signalEndOfInputStream();
+            drainVideoEncoder(codec, muxer, bufferInfo, muxerState, encodedAudio, true);
+        } finally {
+            try {
+                codec.stop();
+            } catch (Exception ignored) {}
+            codec.release();
+            inputSurface.release();
+            if (muxerState[1] == 1L) {
+                try {
+                    muxer.stop();
+                } catch (Exception ignored) {}
+            }
+            muxer.release();
+        }
+    }
+
+    private static short[] buildPcmAudioTrack(
+            Context context,
+            List<Scene> scenes,
+            int secondsPerScene,
+            int totalSeconds,
+            int soundMode,
+            boolean teluguVoice,
+            File customAudioFile
+    ) {
+        int totalSamples = totalSeconds * SAMPLE_RATE;
+
+        if (soundMode == SOUND_CUSTOM && customAudioFile != null && customAudioFile.exists()) {
+            short[] customPcm = decodeAudioFileToPcm(customAudioFile, totalSamples);
+            if (customPcm != null) {
+                return customPcm;
+            }
+        }
+
+        short[] pcm = new short[totalSamples];
+
+        short[] voicePcm = null;
+        if (soundMode == SOUND_VOICE_AND_MUSIC) {
+            voicePcm = synthesizeOfflineTts(context, scenes, totalSamples, teluguVoice);
+        }
+
+        double[] rootFreqs = {261.63, 196.00, 220.00, 174.61}; // C4, G3, A3, F3
+        double[] fifthFreqs = {392.00, 293.66, 329.63, 261.63};
+        double[] chimeFreqs = {523.25, 587.33, 659.25, 783.99};
+
+        int samplesPerScene = Math.max(1, secondsPerScene * SAMPLE_RATE);
+        boolean beatMode = (soundMode == SOUND_BEAT);
+
+        for (int i = 0; i < totalSamples; i++) {
+            double t = i / (double) SAMPLE_RATE;
+            int sIdx = Math.min(scenes.size() - 1, i / samplesPerScene);
+            double sceneT = (i % samplesPerScene) / (double) SAMPLE_RATE;
+
+            // Smooth ambient chord pad
+            double pad = Math.sin(2.0 * Math.PI * rootFreqs[sIdx % rootFreqs.length] * t) * 0.14
+                    + Math.sin(2.0 * Math.PI * fifthFreqs[sIdx % fifthFreqs.length] * t) * 0.10;
+
+            // Sub-bass impact boom on scene transition cut
+            double boom = 0.0;
+            if (sceneT < 0.45) {
+                double boomEnv = Math.exp(-sceneT * 8.5);
+                double boomFreq = 46.0 + 95.0 * Math.exp(-sceneT * 14.0);
+                boom = Math.sin(2.0 * Math.PI * boomFreq * sceneT) * boomEnv * (beatMode ? 0.34 : 0.22);
+            }
+
+            // Transition chime
+            double chimeEnv = Math.exp(-sceneT * 4.5);
+            double chime = Math.sin(2.0 * Math.PI * chimeFreqs[sIdx % chimeFreqs.length] * t) * chimeEnv * 0.20;
+
+            double beat = 0.0;
+            if (beatMode) {
+                double beatCycle = t % 0.5; // 120 BPM
+                double kickEnv = Math.exp(-beatCycle * 24.0);
+                double kickFreq = 48.0 + 92.0 * Math.exp(-beatCycle * 32.0);
+                beat += Math.sin(2.0 * Math.PI * kickFreq * beatCycle) * kickEnv * 0.38;
+
+                // Snare + hi-hat snap on off-beats
+                double halfBeat = (t + 0.25) % 0.5;
+                if (halfBeat < 0.07) {
+                    double noise = (((i * 1103515245 + 12345) & 0xFF) / 128.0 - 1.0);
+                    beat += noise * Math.exp(-halfBeat * 45.0) * 0.14;
+                }
+            }
+
+            // Fade in/out across whole clip
+            double edgeEnv = 1.0;
+            if (i < SAMPLE_RATE / 5) edgeEnv = i / (double) (SAMPLE_RATE / 5);
+            else if (i > totalSamples - SAMPLE_RATE / 2) edgeEnv = (totalSamples - i) / (double) (SAMPLE_RATE / 2);
+
+            double musicSample = (pad + boom + chime + beat) * edgeEnv;
+            double combined = musicSample;
+            if (voicePcm != null) {
+                double v = voicePcm[i] / 32767.0;
+                combined = musicSample * 0.24 + v * 0.92;
+            }
+
+            double clamped = Math.max(-0.95, Math.min(0.95, combined));
+            pcm[i] = (short) (clamped * 32767.0);
+        }
+        return pcm;
+    }
+
+    private static short[] decodeAudioFileToPcm(File audioFile, int targetSamples) {
+        MediaExtractor extractor = new MediaExtractor();
+        MediaCodec decoder = null;
+        try {
+            extractor.setDataSource(audioFile.getAbsolutePath());
+            int audioTrackIndex = -1;
+            MediaFormat trackFormat = null;
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                MediaFormat fmt = extractor.getTrackFormat(i);
+                String mime = fmt.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("audio/")) {
+                    audioTrackIndex = i;
+                    trackFormat = fmt;
+                    break;
+                }
+            }
+            if (audioTrackIndex < 0 || trackFormat == null) return null;
+
+            extractor.selectTrack(audioTrackIndex);
+            String mime = trackFormat.getString(MediaFormat.KEY_MIME);
+            if (mime == null) return null;
+
+            int srcRate = trackFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)
+                    ? trackFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    : SAMPLE_RATE;
+            int channels = trackFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)
+                    ? trackFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    : 1;
+
+            decoder = MediaCodec.createDecoderByType(mime);
+            decoder.configure(trackFormat, null, null, 0);
+            decoder.start();
+
+            ByteArrayOutputStream monoPcmBytes = new ByteArrayOutputStream();
+            int maxNeededSrcFrames = (int) Math.ceil((targetSamples / (double) SAMPLE_RATE) * Math.max(8000, srcRate)) + srcRate;
+            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            boolean inputDone = false;
+            boolean outputDone = false;
+
+            while (!outputDone && (monoPcmBytes.size() / 2) < maxNeededSrcFrames) {
+                if (!inputDone) {
+                    int inIdx = decoder.dequeueInputBuffer(10_000);
+                    if (inIdx >= 0) {
+                        ByteBuffer inBuf = decoder.getInputBuffer(inIdx);
+                        if (inBuf != null) {
+                            int sampleSize = extractor.readSampleData(inBuf, 0);
+                            if (sampleSize < 0) {
+                                decoder.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                inputDone = true;
+                            } else {
+                                decoder.queueInputBuffer(inIdx, 0, sampleSize, extractor.getSampleTime(), 0);
+                                extractor.advance();
+                            }
+                        }
+                    }
+                }
+
+                int outIdx = decoder.dequeueOutputBuffer(info, 10_000);
+                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    MediaFormat outFmt = decoder.getOutputFormat();
+                    if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                        srcRate = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+                    }
+                    if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                        channels = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                    }
+                } else if (outIdx >= 0) {
+                    ByteBuffer outBuf = decoder.getOutputBuffer(outIdx);
+                    if (outBuf != null && info.size > 0) {
+                        byte[] chunk = new byte[info.size];
+                        outBuf.position(info.offset);
+                        outBuf.limit(info.offset + info.size);
+                        outBuf.get(chunk);
+                        ByteBuffer pcmView = ByteBuffer.wrap(chunk).order(ByteOrder.LITTLE_ENDIAN);
+                        int ch = Math.max(1, channels);
+                        int frameBytes = ch * 2;
+                        int frameCount = chunk.length / frameBytes;
+                        for (int f = 0; f < frameCount; f++) {
+                            int sum = 0;
+                            for (int c = 0; c < ch; c++) {
+                                sum += pcmView.getShort((f * ch + c) * 2);
+                            }
+                            short mono = (short) (sum / ch);
+                            monoPcmBytes.write(mono & 0xFF);
+                            monoPcmBytes.write((mono >> 8) & 0xFF);
+                        }
+                    }
+                    decoder.releaseOutputBuffer(outIdx, false);
+                    if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                        outputDone = true;
+                    }
+                }
+            }
+
+            byte[] raw = monoPcmBytes.toByteArray();
+            int srcFrames = raw.length / 2;
+            if (srcFrames <= 0) return null;
+
+            ByteBuffer srcView = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+            short[] out = new short[targetSamples];
+            double ratio = Math.max(8000, srcRate) / (double) SAMPLE_RATE;
+            for (int i = 0; i < targetSamples; i++) {
+                int sPos = ((int) (i * ratio)) % srcFrames;
+                double sample = srcView.getShort(sPos * 2);
+                double fade = 1.0;
+                if (i < SAMPLE_RATE / 6) fade = i / (double) (SAMPLE_RATE / 6);
+                else if (i > targetSamples - SAMPLE_RATE / 2) fade = (targetSamples - i) / (double) (SAMPLE_RATE / 2);
+                out[i] = (short) Math.max(-32767, Math.min(32767, sample * fade));
+            }
+            return out;
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (decoder != null) {
+                try {
+                    decoder.stop();
+                } catch (Exception ignored) {}
+                decoder.release();
+            }
+            try {
+                extractor.release();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private static short[] synthesizeOfflineTts(
+            Context context,
+            List<Scene> scenes,
+            int targetSamples,
+            boolean teluguVoice
+    ) {
+        StringBuilder script = new StringBuilder();
+        for (Scene s : scenes) {
+            script.append(s.heading).append(". ").append(s.caption).append(". ");
+        }
+        final File wavFile = new File(context.getCacheDir(), "tts_voice_" + System.currentTimeMillis() + ".wav");
+        final CountDownLatch initLatch = new CountDownLatch(1);
+        final CountDownLatch synthLatch = new CountDownLatch(1);
+        final boolean[] ok = {false};
+        final TextToSpeech[] ttsHolder = {null};
+
+        try {
+            ttsHolder[0] = new TextToSpeech(context.getApplicationContext(), status -> {
+                ok[0] = (status == TextToSpeech.SUCCESS);
+                initLatch.countDown();
+            });
+            if (!initLatch.await(3, TimeUnit.SECONDS) || !ok[0]) {
+                return null;
+            }
+
+            TextToSpeech tts = ttsHolder[0];
+            Locale desired = teluguVoice ? new Locale("te", "IN") : Locale.US;
+            int res = tts.setLanguage(desired);
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setLanguage(Locale.US);
+            }
+            tts.setSpeechRate(1.05f);
+
+            final boolean[] synthDone = {false};
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String utteranceId) {}
+                @Override public void onDone(String utteranceId) {
+                    synthDone[0] = true;
+                    synthLatch.countDown();
+                }
+                @Override public void onError(String utteranceId) {
+                    synthLatch.countDown();
+                }
+            });
+
+            Bundle params = new Bundle();
+            int callRes = tts.synthesizeToFile(script.toString(), params, wavFile, "creator_tts");
+            if (callRes != TextToSpeech.SUCCESS) return null;
+
+            synthLatch.await(7, TimeUnit.SECONDS);
+            if (!synthDone[0] || !wavFile.exists() || wavFile.length() < 64) return null;
+
+            return readAndResampleWav(wavFile, targetSamples);
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (ttsHolder[0] != null) {
+                try {
+                    ttsHolder[0].shutdown();
+                } catch (Exception ignored) {}
+            }
+            if (wavFile.exists()) {
+                wavFile.delete();
+            }
+        }
+    }
+
+    private static short[] readAndResampleWav(File wavFile, int targetSamples) throws IOException {
+        byte[] bytes;
+        try (FileInputStream fis = new FileInputStream(wavFile);
+             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[4096];
+            int r;
+            while ((r = fis.read(buf)) != -1) bos.write(buf, 0, r);
+            bytes = bos.toByteArray();
+        }
+        if (bytes.length < 44) return null;
+
+        ByteBuffer hdr = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        int channels = hdr.getShort(22) & 0xFFFF;
+        int srcRate = hdr.getInt(24);
+        int bitsPerSample = hdr.getShort(34) & 0xFFFF;
+        if (srcRate <= 0 || bitsPerSample != 16 || channels <= 0) return null;
+
+        int dataOffset = 44;
+        for (int i = 12; i < bytes.length - 8; i++) {
+            if (bytes[i] == 'd' && bytes[i + 1] == 'a' && bytes[i + 2] == 't' && bytes[i + 3] == 'a') {
+                dataOffset = i + 8;
+                break;
+            }
+        }
+        int frameBytes = channels * 2;
+        int srcFrames = (bytes.length - dataOffset) / frameBytes;
+        if (srcFrames <= 0) return null;
+
+        short[] monoSrc = new short[srcFrames];
+        for (int f = 0; f < srcFrames; f++) {
+            int pos = dataOffset + f * frameBytes;
+            monoSrc[f] = hdr.getShort(pos);
+        }
+
+        short[] out = new short[targetSamples];
+        double ratio = srcRate / (double) SAMPLE_RATE;
+        for (int i = 0; i < targetSamples; i++) {
+            int sPos = (int) (i * ratio);
+            if (sPos >= srcFrames) break;
+            out[i] = monoSrc[sPos];
+        }
+        return out;
+    }
+
+    private static EncodedAudioTrack encodePcmToAac(short[] pcm) throws IOException {
+        MediaFormat format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, SAMPLE_RATE, 1);
+        format.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+        format.setInteger(MediaFormat.KEY_BIT_RATE, 96_000);
+        format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
+
+        MediaCodec codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+        codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+        codec.start();
+
+        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        List<AudioPacket> packets = new ArrayList<>();
+        MediaFormat outputFormat = null;
+        int offset = 0;
+        boolean inputDone = false;
+        boolean outputDone = false;
+        long lastAudioPtsUs = -1L;
+
+        try {
+            while (!outputDone) {
+                if (!inputDone) {
+                    int inIdx = codec.dequeueInputBuffer(10_000);
+                    if (inIdx >= 0) {
+                        ByteBuffer inBuf = codec.getInputBuffer(inIdx);
+                        if (inBuf != null) {
+                            inBuf.clear();
+                            inBuf.order(ByteOrder.LITTLE_ENDIAN);
+                            if (offset >= pcm.length) {
+                                long ptsUs = (offset * 1_000_000L) / SAMPLE_RATE;
+                                codec.queueInputBuffer(inIdx, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                inputDone = true;
+                            } else {
+                                int maxShorts = inBuf.remaining() / 2;
+                                int chunk = Math.min(Math.min(1024, maxShorts), pcm.length - offset);
+                                for (int k = 0; k < chunk; k++) {
+                                    inBuf.putShort(pcm[offset + k]);
+                                }
+                                long ptsUs = (offset * 1_000_000L) / SAMPLE_RATE;
+                                codec.queueInputBuffer(inIdx, 0, chunk * 2, ptsUs, 0);
+                                offset += chunk;
+                            }
+                        }
+                    }
+                }
+
+                int outIdx = codec.dequeueOutputBuffer(info, 10_000);
+                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    outputFormat = codec.getOutputFormat();
+                } else if (outIdx >= 0) {
+                    ByteBuffer outBuf = codec.getOutputBuffer(outIdx);
+                    if (outBuf != null && info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                        byte[] copy = new byte[info.size];
+                        outBuf.position(info.offset);
+                        outBuf.limit(info.offset + info.size);
+                        outBuf.get(copy);
+                        long pts = Math.max(info.presentationTimeUs, lastAudioPtsUs + 1L);
+                        lastAudioPtsUs = pts;
+                        packets.add(new AudioPacket(copy, info.flags & ~MediaCodec.BUFFER_FLAG_END_OF_STREAM, pts));
+                    }
+                    codec.releaseOutputBuffer(outIdx, false);
+                    if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                        outputDone = true;
+                    }
+                }
+            }
+        } finally {
+            try {
+                codec.stop();
+            } catch (Exception ignored) {}
+            codec.release();
+        }
+        return (outputFormat != null && !packets.isEmpty()) ? new EncodedAudioTrack(outputFormat, packets) : null;
+    }
+
+    private static void drainVideoEncoder(
+            MediaCodec codec,
+            MediaMuxer muxer,
+            MediaCodec.BufferInfo info,
+            long[] muxerState,
+            EncodedAudioTrack encodedAudio,
+            boolean endOfStream
+    ) {
+        final int timeoutUs = 10_000;
+        while (true) {
+            int outIndex = codec.dequeueOutputBuffer(info, timeoutUs);
+            if (outIndex == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                if (!endOfStream) break;
+            } else if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                if (muxerState[1] == 1L) throw new IllegalStateException("Format changed twice");
+                muxerState[0] = muxer.addTrack(codec.getOutputFormat());
+                int audioTrack = -1;
+                if (encodedAudio != null) {
+                    audioTrack = muxer.addTrack(encodedAudio.format);
+                }
+                muxer.start();
+                muxerState[1] = 1L;
+                if (audioTrack >= 0) {
+                    MediaCodec.BufferInfo aInfo = new MediaCodec.BufferInfo();
+                    for (AudioPacket pkt : encodedAudio.packets) {
+                        aInfo.set(0, pkt.data.length, pkt.ptsUs, pkt.flags);
+                        muxer.writeSampleData(audioTrack, ByteBuffer.wrap(pkt.data), aInfo);
+                    }
+                }
+            } else if (outIndex >= 0) {
+                ByteBuffer encoded = codec.getOutputBuffer(outIndex);
+                if (encoded != null && info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && muxerState[1] == 1L) {
+                    long pts = muxerState[2] < 0 ? 0L : muxerState[2] + FRAME_DURATION_US;
+                    info.presentationTimeUs = pts;
+                    muxerState[2] = pts;
+                    encoded.position(info.offset);
+                    encoded.limit(info.offset + info.size);
+                    muxer.writeSampleData((int) muxerState[0], encoded, info);
+                }
+                codec.releaseOutputBuffer(outIndex, false);
+                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                    break;
+                }
+            }
+        }
+    }
+
+    private static void drawScene(
+            Canvas canvas,
+            int w,
+            int h,
+            Scene scene,
+            Bitmap photo,
+            int sceneIndex,
+            int totalScenes,
+            float progress,
+            int secondsPerScene,
+            boolean portrait,
+            int vfxStyle,
+            boolean fullPhotoOnly
+    ) {
+        canvas.setDrawFilter(new PaintFlagsDrawFilter(0, Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG));
+        canvas.drawColor(Color.parseColor("#090D16"));
+
+        int baseW = portrait ? 720 : 1280;
+        int baseH = portrait ? 1280 : 720;
+        float uiScale = w / (float) baseW;
+
+        float sceneSeconds = progress * secondsPerScene;
+        float beatPhase = (sceneSeconds * 2.0f) % 1.0f;
+        float beatKick = (vfxStyle == VFX_CLEAN) ? 0f : (float) Math.exp(-beatPhase * 7.5);
+        float cutFlash = (vfxStyle == VFX_CLEAN) ? 0f : Math.max(0f, 1.0f - (progress / 0.14f));
+        float shakeAmp = (vfxStyle == VFX_CLEAN) ? 0f : (progress < 0.12f ? cutFlash * 7f : 0f);
+        float shakeX = (float) Math.sin(progress * 85f + sceneIndex * 3f) * shakeAmp;
+        float shakeY = (float) Math.cos(progress * 74f + sceneIndex * 5f) * (shakeAmp * 0.7f);
+
+        boolean hasPhoto = photo != null && !photo.isRecycled();
+        if (hasPhoto) {
+            float scale = Math.max(w / (float) photo.getWidth(), h / (float) photo.getHeight());
+            float zoomDir = (sceneIndex % 2 == 0) ? 1f : -1f;
+            float baseZoom = zoomDir > 0 ? (1.01f + 0.09f * progress) : (1.10f - 0.08f * progress);
+            float kenBurnsZoom = baseZoom + beatKick * 0.015f;
+            float drawW = photo.getWidth() * scale * kenBurnsZoom;
+            float drawH = photo.getHeight() * scale * kenBurnsZoom;
+            float panX = ((w - drawW) * 0.5f) + ((progress - 0.5f) * 24f * uiScale * zoomDir) + shakeX * uiScale;
+            float panY = ((h - drawH) * 0.5f) + ((progress - 0.5f) * 12f * uiScale) + shakeY * uiScale;
+            RectF dst = new RectF(panX, panY, panX + drawW, panY + drawH);
+            Paint photoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+            canvas.drawBitmap(photo, null, dst, photoPaint);
+
+            Paint gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            if (fullPhotoOnly) {
+                gradientPaint.setShader(new LinearGradient(
+                        0, 0, 0, h,
+                        new int[]{Color.parseColor("#28090D16"), Color.TRANSPARENT, Color.TRANSPARENT, Color.parseColor("#70090D16")},
+                        new float[]{0f, 0.25f, 0.75f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+            } else {
+                gradientPaint.setShader(new LinearGradient(
+                        0, 0, 0, h,
+                        new int[]{Color.parseColor("#24090D16"), Color.TRANSPARENT, Color.parseColor("#DC090D16")},
+                        new float[]{0f, 0.45f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+            }
+            canvas.drawRect(0, 0, w, h, gradientPaint);
+        }
+
+        canvas.save();
+        canvas.scale(uiScale, uiScale);
+        int lw = baseW;
+        int lh = baseH;
+
+        // Fire / Neon Bottom Glow & Rising Ember Sparks VFX
+        if (vfxStyle != VFX_CLEAN) {
+            boolean isFire = (vfxStyle == VFX_FIRE);
+            int glowTop = (int) (lh * 0.62f);
+            int glowColor = isFire
+                    ? Color.argb((int) (46 + beatKick * 42), 249, 115, 22)
+                    : Color.argb((int) (42 + beatKick * 38), 14, 165, 233);
+            Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            glowPaint.setShader(new LinearGradient(
+                    0, glowTop, 0, lh,
+                    new int[]{Color.TRANSPARENT, glowColor},
+                    new float[]{0f, 1f},
+                    Shader.TileMode.CLAMP
+            ));
+            canvas.drawRect(0, glowTop, lw, lh, glowPaint);
+
+            Paint sparkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            int sparkCount = 24;
+            for (int i = 0; i < sparkCount; i++) {
+                float seed = (i * 137.5f + sceneIndex * 53.1f) % 100f;
+                float life = ((progress * (1.15f + (i % 4) * 0.28f)) + (seed / 100f)) % 1.0f;
+                float px = ((seed / 100f) * lw + (float) Math.sin(life * 8f + i) * 28f + lw) % lw;
+                float py = lh - life * (lh * 0.88f);
+                float radius = 2.0f + (i % 4) * 1.3f + beatKick * 1.4f;
+                int alpha = Math.max(0, Math.min(255, (int) (Math.sin(life * Math.PI) * 215f)));
+                if (isFire) {
+                    sparkPaint.setColor(i % 3 == 0 ? Color.argb(alpha, 253, 224, 71) : Color.argb(alpha, 251, 146, 60));
+                } else {
+                    sparkPaint.setColor(i % 2 == 0 ? Color.argb(alpha, 56, 189, 248) : Color.argb(alpha, 245, 158, 11));
+                }
+                canvas.drawCircle(px, py, radius, sparkPaint);
+            }
+
+            // Anamorphic light sweep on scene entry
+            if (progress < 0.45f) {
+                float sweepX = (progress / 0.45f) * (lw + 300f) - 150f;
+                int sweepMid = isFire ? Color.argb(38, 251, 191, 36) : Color.argb(38, 56, 189, 248);
+                Paint sweepPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                sweepPaint.setShader(new LinearGradient(
+                        sweepX - 90f, 0, sweepX + 90f, lh,
+                        new int[]{Color.TRANSPARENT, sweepMid, Color.TRANSPARENT},
+                        new float[]{0f, 0.5f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+                canvas.drawRect(0, 0, lw, lh, sweepPaint);
+            }
+        }
+
+        // Top gold accent bar + RS RIYA PRO badge
+        Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        accentPaint.setColor(vfxStyle == VFX_NEON ? Color.parseColor("#38BDF8") : Color.parseColor("#F59E0B"));
+        canvas.drawRect(0, 0, lw, 10, accentPaint);
+
+        int badgeLeft = portrait ? 40 : 56;
+        Paint badgeBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        badgeBg.setColor(Color.parseColor("#B0090D16"));
+        canvas.drawRoundRect(badgeLeft, 28, badgeLeft + 178, 64, 18, 18, badgeBg);
+
+        Paint badgeStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        badgeStroke.setStyle(Paint.Style.STROKE);
+        badgeStroke.setStrokeWidth(2f);
+        badgeStroke.setColor(Color.parseColor("#F59E0B"));
+        canvas.drawRoundRect(badgeLeft, 28, badgeLeft + 178, 64, 18, 18, badgeStroke);
+
+        TextPaint badgeText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        badgeText.setColor(Color.parseColor("#FBBF24"));
+        badgeText.setTextSize(17f);
+        badgeText.setFakeBoldText(true);
+        canvas.drawText("RS RIYA · PRO", badgeLeft + 22, 52, badgeText);
+
+        int pad = portrait ? 42 : 64;
+
+        if (!fullPhotoOnly || !hasPhoto) {
+            float cardLeft = pad + shakeX * 0.35f;
+            float cardRight = lw - pad + shakeX * 0.35f;
+            int cardTop = (int) ((hasPhoto
+                    ? (portrait ? (int) (lh * 0.58f) : (int) (lh * 0.50f))
+                    : (portrait ? 150 : 96)) + shakeY * 0.35f);
+            int cardBottom = (int) (lh - (portrait ? 136 : 98) + shakeY * 0.35f);
+
+            Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            cardPaint.setColor(hasPhoto ? Color.parseColor("#CC090D16") : Color.parseColor("#131B2E"));
+            canvas.drawRoundRect(cardLeft, cardTop, cardRight, cardBottom, 24, 24, cardPaint);
+
+            Paint cardBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+            cardBorder.setStyle(Paint.Style.STROKE);
+            cardBorder.setStrokeWidth(2.5f);
+            cardBorder.setColor(vfxStyle == VFX_NEON ? Color.parseColor("#8838BDF8") : Color.parseColor("#88F59E0B"));
+            canvas.drawRoundRect(cardLeft, cardTop, cardRight, cardBottom, 24, 24, cardBorder);
+
+            TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            labelPaint.setColor(Color.parseColor("#FBBF24"));
+            labelPaint.setTextSize(portrait ? 22f : 19f);
+            labelPaint.setFakeBoldText(true);
+            canvas.drawText(scene.label, cardLeft + 32, cardTop + 46, labelPaint);
+
+            TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            titlePaint.setColor(Color.parseColor("#F8FAFC"));
+            titlePaint.setTextSize(hasPhoto ? (portrait ? 31f : 30f) : (portrait ? 38f : 40f));
+            titlePaint.setFakeBoldText(true);
+
+            int contentW = lw - (pad * 2) - 64;
+            StaticLayout titleLayout = StaticLayout.Builder
+                    .obtain(scene.heading, 0, scene.heading.length(), titlePaint, contentW)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(4f, 1.15f)
+                    .build();
+
+            canvas.save();
+            canvas.translate(cardLeft + 32, cardTop + 72);
+            titleLayout.draw(canvas);
+            canvas.restore();
+
+            TextPaint bodyPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            bodyPaint.setColor(Color.parseColor("#E2E8F0"));
+            bodyPaint.setTextSize(hasPhoto ? (portrait ? 24f : 22f) : (portrait ? 29f : 27f));
+
+            StaticLayout bodyLayout = StaticLayout.Builder
+                    .obtain(scene.caption, 0, scene.caption.length(), bodyPaint, contentW)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(5f, 1.18f)
+                    .build();
+
+            canvas.save();
+            canvas.translate(cardLeft + 32, cardTop + 86 + titleLayout.getHeight() + 12);
+            bodyLayout.draw(canvas);
+            canvas.restore();
+        }
+
+        // Cut flash overlay at scene entry
+        if (cutFlash > 0.01f) {
+            Paint flashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            int alpha = Math.max(0, Math.min(255, (int) (cutFlash * 75f)));
+            flashPaint.setColor(vfxStyle == VFX_FIRE ? Color.argb(alpha, 253, 224, 71) : Color.argb(alpha, 255, 255, 255));
+            canvas.drawRect(0, 0, lw, lh, flashPaint);
+        }
+
+        int barY = lh - (portrait ? 82 : 56);
+        Paint barBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        barBg.setColor(Color.parseColor("#334155"));
+        canvas.drawRoundRect(pad, barY, lw - pad, barY + 10, 5, 5, barBg);
+
+        float frac = (sceneIndex + progress) / (float) totalScenes;
+        canvas.drawRoundRect(pad, barY, pad + Math.max(16f, (lw - pad * 2) * frac), barY + 10, 5, 5, accentPaint);
+        canvas.restore();
+    }
 }
 `,
     },

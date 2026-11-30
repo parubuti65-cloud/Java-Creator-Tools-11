@@ -23,7 +23,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "CreatorStudioJava"
+rootProject.name = "RSRiya"
 include ':app'
 `,
     },
@@ -70,11 +70,11 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId "com.creatorstudio.telugu"
+        applicationId "com.rsriya.studio"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 4
+        versionName "2.3.0"
     }
 
     buildTypes {
@@ -117,7 +117,9 @@ dependencies {
 
     <application
         android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.CreatorStudio">
 
@@ -147,6 +149,11 @@ dependencies {
             android:name=".ui.HelpGuideActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.PromptVideoActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="\${applicationId}.fileprovider"
@@ -167,8 +174,92 @@ dependencies {
       content: `<?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="pdf_exports" path="exports/" />
+    <cache-path name="video_exports" path="videos/" />
     <files-path name="backup_exports" path="backups/" />
 </paths>
+`,
+    },
+    {
+      path: 'app/src/main/res/drawable/ic_rs_riya_bg.xml',
+      language: 'xml',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="135"
+        android:endColor="#151E32"
+        android:startColor="#0B1120" />
+</shape>
+`,
+    },
+    {
+      path: 'app/src/main/res/drawable/ic_rs_riya_fg.xml',
+      language: 'xml',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer subtle gold ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,20a34,34 0 1,0 0,68a34,34 0 1,0 0,-68z"
+        android:strokeColor="#F59E0B"
+        android:strokeWidth="2.5" />
+    <!-- Crown crest -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M34,42 L40,31 L48,38 L54,27 L60,38 L68,31 L74,42 Z" />
+    <!-- Gold film/studio badge -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M33,46 h42 a6,6 0 0 1 6,6 v22 a6,6 0 0 1 -6,6 h-42 a6,6 0 0 1 -6,-6 v-22 a6,6 0 0 1 6,-6 z" />
+    <!-- Obsidian play triangle -->
+    <path
+        android:fillColor="#0B1120"
+        android:pathData="M48,54 L66,63 L48,72 Z" />
+</vector>
+`,
+    },
+    {
+      path: 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+      language: 'xml',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_rs_riya_bg" />
+    <foreground android:drawable="@drawable/ic_rs_riya_fg" />
+</adaptive-icon>
+`,
+    },
+    {
+      path: 'app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml',
+      language: 'xml',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_rs_riya_bg" />
+    <foreground android:drawable="@drawable/ic_rs_riya_fg" />
+</adaptive-icon>
+`,
+    },
+    {
+      path: 'app/src/main/res/mipmap-anydpi/ic_launcher.xml',
+      language: 'xml',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_rs_riya_bg" />
+    <item android:drawable="@drawable/ic_rs_riya_fg" />
+</layer-list>
+`,
+    },
+    {
+      path: 'app/src/main/res/mipmap-anydpi/ic_launcher_round.xml',
+      language: 'xml',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_rs_riya_bg" />
+    <item android:drawable="@drawable/ic_rs_riya_fg" />
+</layer-list>
 `,
     },
     {
@@ -176,11 +267,15 @@ dependencies {
       language: 'xml',
       content: `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="surface_bg">#F8FAFC</color>
+    <color name="surface_bg">#F3F4F6</color>
     <color name="surface_card">#FFFFFF</color>
     <color name="surface_border">#E2E8F0</color>
+    <color name="surface_obsidian">#0B1120</color>
+    <color name="surface_obsidian_card">#151E32</color>
     <color name="ink_primary">#0F172A</color>
     <color name="ink_secondary">#475569</color>
+    <color name="accent_gold">#F59E0B</color>
+    <color name="accent_gold_dark">#B45309</color>
     <color name="accent_cobalt">#1E40AF</color>
     <color name="accent_cobalt_soft">#EFF6FF</color>
     <color name="status_success">#15803D</color>
@@ -194,10 +289,10 @@ dependencies {
       content: `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.CreatorStudio" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">@color/accent_cobalt</item>
+        <item name="colorPrimary">@color/surface_obsidian</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="android:windowBackground">@color/surface_bg</item>
-        <item name="android:statusBarColor">@color/ink_primary</item>
+        <item name="android:statusBarColor">@color/surface_obsidian</item>
     </style>
 </resources>
 `,
@@ -207,8 +302,8 @@ dependencies {
       language: 'xml',
       content: `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CreatorJava Studio</string>
-    <string name="app_subtitle">6 Java Creator Tools &amp; 11 Skills (Telugu + English)</string>
+    <string name="app_name">RS RIYA</string>
+    <string name="app_subtitle">PREMIUM STUDIO · Photo to Video + 6 Tools</string>
     <string name="toggle_language">తెలుగు / EN</string>
     <string name="tool_script_title">AI Script Writer</string>
     <string name="tool_script_desc">Hook, Intro, Beats &amp; CTA in Telugu + English</string>
@@ -237,6 +332,13 @@ dependencies {
     <string name="favorites_filter_starred">Starred</string>
     <string name="open_help_btn">Help: How to Use APK (తెలుగు + EN)</string>
     <string name="help_guide_title">APK Help Guide</string>
+    <string name="tool_prompt_video_title">Photo &amp; Prompt to Video (Upload + Sound)</string>
+    <string name="tool_prompt_video_desc">Upload 1-4 Photos · Add Music/Voice · Export Offline MP4</string>
+    <string name="prompt_video_generate_btn">Generate MP4 Video</string>
+    <string name="prompt_video_save_mp4">Save MP4</string>
+    <string name="prompt_video_share_mp4">Share MP4</string>
+    <string name="prompt_video_pick_photos">Upload Photos (1-4 Gallery)</string>
+    <string name="prompt_video_clear_photos">Clear</string>
 </resources>
 `,
     },
@@ -245,8 +347,8 @@ dependencies {
       language: 'xml',
       content: `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CreatorJava Studio</string>
-    <string name="app_subtitle">6 జావా క్రియేటర్ టూల్స్ &amp; 11 స్కిల్స్ (తెలుగు + ఇంగ్లీష్)</string>
+    <string name="app_name">RS RIYA</string>
+    <string name="app_subtitle">ప్రీమియం స్టూడియో · ఫొటో టూ వీడియో + 6 టూల్స్</string>
     <string name="toggle_language">EN / తెలుగు</string>
     <string name="tool_script_title">AI స్క్రిప్ట్ రైటర్</string>
     <string name="tool_script_desc">తెలుగు + ఇంగ్లీష్ హుక్, స్టోరీ బీట్స్ &amp; CTA</string>
@@ -275,6 +377,13 @@ dependencies {
     <string name="favorites_filter_starred">స్టార్ చేసినవి</string>
     <string name="open_help_btn">హెల్ప్: APK ఎలా వాడాలి?</string>
     <string name="help_guide_title">APK యూజర్ గైడ్ (హెల్ప్)</string>
+    <string name="tool_prompt_video_title">ఫొటో &amp; ప్రాంప్ట్ టూ వీడియో (Upload + Sound)</string>
+    <string name="tool_prompt_video_desc">1-4 ఫోటోలు అప్‌లోడ్ + మ్యూజిక్ తో MP4 వీడియో తయారీ</string>
+    <string name="prompt_video_generate_btn">MP4 వీడియో తయారు చేయండి</string>
+    <string name="prompt_video_save_mp4">MP4 సేవ్</string>
+    <string name="prompt_video_share_mp4">MP4 షేర్</string>
+    <string name="prompt_video_pick_photos">ఫోటోలు అప్‌లోడ్ చేయండి (1-4)</string>
+    <string name="prompt_video_clear_photos">తొలగించు</string>
 </resources>
 `,
     },
@@ -295,46 +404,61 @@ dependencies {
         android:orientation="vertical"
         android:padding="20dp">
 
-        <LinearLayout
+        <!-- RS RIYA Premium Obsidian Hero Card -->
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingBottom="12dp">
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/surface_obsidian"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/surface_obsidian_card"
+            app:strokeWidth="1dp">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="18dp">
 
-                <TextView
-                    android:id="@+id/tvAppTitle"
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvAppTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/app_name"
+                        android:textColor="#FFFFFF"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvAppSubtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/app_subtitle"
+                        android:textColor="@color/accent_gold"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnLangToggle"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/app_name"
-                    android:textColor="@color/ink_primary"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvAppSubtitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/app_subtitle"
-                    android:textColor="@color/ink_secondary"
-                    android:textSize="13sp" />
+                    android:text="@string/toggle_language"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    app:strokeColor="@color/accent_gold" />
             </LinearLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnLangToggle"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/toggle_language"
-                android:textSize="12sp" />
-        </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/tvHistoryCount"
@@ -354,6 +478,42 @@ dependencies {
             android:ellipsize="end"
             android:maxLines="1"
             android:visibility="gone" />
+
+        <!-- Featured Premium Card: Photo and Prompt to Video -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardToolPromptVideo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/surface_obsidian_card"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/accent_gold"
+            app:strokeWidth="1.5dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_prompt_video_title"
+                    android:textColor="@color/accent_gold"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/tool_prompt_video_desc"
+                    android:textColor="#E2E8F0"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Tool 1 -->
         <com.google.android.material.card.MaterialCardView
@@ -835,28 +995,40 @@ dependencies {
                                 style="@style/Widget.Material3.Button.TextButton"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/copy_btn" />
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/copy_btn"
+                                android:textSize="12sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnShareOutput"
                                 style="@style/Widget.Material3.Button.TextButton"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/share_btn" />
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/share_btn"
+                                android:textSize="12sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnSavePdf"
                                 style="@style/Widget.Material3.Button.TextButton"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/save_pdf_btn" />
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/save_pdf_btn"
+                                android:textSize="12sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnExportPdf"
                                 style="@style/Widget.Material3.Button.TextButton"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/pdf_btn" />
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/pdf_btn"
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </HorizontalScrollView>
                 </LinearLayout>
@@ -1226,6 +1398,16 @@ dependencies {
             android:orientation="vertical"
             android:padding="16dp">
 
+            <ImageView
+                android:id="@+id/ivHelpWorkflow"
+                android:layout_width="match_parent"
+                android:layout_height="190dp"
+                android:layout_marginBottom="12dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/help_guide_title"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
+
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1274,6 +1456,550 @@ dependencies {
 `,
     },
     {
+      path: 'app/src/main/res/layout/activity_prompt_video.xml',
+      language: 'xml',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface_bg"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbarPromptVideo"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/surface_obsidian"
+        app:navigationIcon="?attr/homeAsUpIndicator"
+        app:navigationIconTint="#FFFFFF"
+        app:title="@string/tool_prompt_video_title"
+        app:titleTextColor="#FFFFFF" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Photo Upload Card (Featured at Top) -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/accent_gold"
+                app:strokeWidth="1.5dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="1. Photo Upload (Photo-to-Video)"
+                        android:textColor="@color/ink_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPickPhotos"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:backgroundTint="@color/surface_obsidian"
+                            android:text="@string/prompt_video_pick_photos"
+                            android:textColor="#FFFFFF" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnClearPhotos"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="@string/prompt_video_clear_photos"
+                            android:textColor="@color/status_danger"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvPhotoStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="No photos uploaded yet (Tap button above to pick 1-4 photos)"
+                        android:textColor="@color/ink_secondary"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutPhotoThumbs"
+                        android:layout_width="match_parent"
+                        android:layout_height="68dp"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:id="@+id/ivPhotoThumb1"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@color/surface_obsidian"
+                            android:scaleType="centerCrop" />
+
+                        <ImageView
+                            android:id="@+id/ivPhotoThumb2"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@color/surface_obsidian"
+                            android:scaleType="centerCrop" />
+
+                        <ImageView
+                            android:id="@+id/ivPhotoThumb3"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@color/surface_obsidian"
+                            android:scaleType="centerCrop" />
+
+                        <ImageView
+                            android:id="@+id/ivPhotoThumb4"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@color/surface_obsidian"
+                            android:scaleType="centerCrop" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="2. Ratio, Language &amp; Sound (Zero API Key)"
+                android:textColor="@color/ink_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupVideoRatio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipRatioShorts"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="9:16 Shorts" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipRatioYoutube"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="16:9 YouTube" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupVideoLang"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipVideoTelugu"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="తెలుగు + English" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipVideoEnglish"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="English" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupVideoSound"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipSoundBeat"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Creator Beat" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipSoundChime"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Ambient Music" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipSoundVoice"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Voice + Music" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipSoundCustom"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Custom MP3" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipSoundSilent"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Silent" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <!-- Custom MP3 / Audio Upload Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/surface_border"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPickAudio"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Upload Custom MP3 / Audio" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnClearAudio"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="Clear"
+                            android:textColor="@color/status_danger"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvAudioStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Optional: Upload your own MP3 / BGM song from phone"
+                        android:textColor="@color/ink_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="3. Cinematic VFX (Shake, Flash &amp; Sparks)"
+                android:textColor="@color/ink_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupVideoVfx"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipVfxFire"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Fire &amp; Glow" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipVfxNeon"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Beat Neon" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipVfxClean"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Clean Studio" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="4. Photo Caption Mode"
+                android:textColor="@color/ink_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupPhotoLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipLayoutCard"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Captions + Photo" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipLayoutFullPhoto"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Full Photo VFX" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="5. Video Clarity / Resolution"
+                android:textColor="@color/ink_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupVideoQuality"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipQuality1080p"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="1080p Full HD (Ultra Clear)" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipQuality720p"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="720p HD (Fast)" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:hint="Enter Video Prompt (2-4 sentences in Telugu or English)">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etVideoPrompt"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minLines="4" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnVideoSample"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/load_sample_btn" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGenerateMp4"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.5"
+                    android:text="@string/prompt_video_generate_btn" />
+            </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/surface_border"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/tvVideoStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:lineSpacingMultiplier="1.35"
+                        android:text="Write a prompt above and tap Generate MP4 Video. Works completely offline without any API Key."
+                        android:textColor="@color/ink_primary"
+                        android:textSize="14sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSaveMp4"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/prompt_video_save_mp4" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnShareMp4"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/prompt_video_share_mp4" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- In-App MP4 Video Player Preview -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardVideoPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/surface_obsidian"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/accent_gold"
+                app:strokeWidth="1.5dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="RS RIYA · MP4 Preview"
+                            android:textColor="@color/accent_gold"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnReplayMp4"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="Replay Preview"
+                            android:textColor="#FFFFFF"
+                            android:textSize="11sp"
+                            app:strokeColor="@color/accent_gold" />
+                    </LinearLayout>
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="320dp"
+                        android:background="#000000">
+
+                        <VideoView
+                            android:id="@+id/vvPreviewMp4"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:layout_gravity="center" />
+                    </FrameLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
+`,
+    },
+    {
       path: 'README.md',
       language: 'markdown',
       content: `# CreatorJava Studio — Code On The Go (Android Java + XML + Gradle)
@@ -1283,10 +2009,10 @@ Complete Java migration of 6 Python Creator Tools and 11 Creator Skills with Tel
 > Read **\`HELP.md\`** (or tap **Help: How to Use APK** inside the app) for a complete Telugu + English user guide.
 
 ## Build in Code On The Go
-1. Download and extract \`CreatorStudioJava-CodeOnTheGo.zip\` into a **new empty folder** on your Android device storage (avoid overwriting an older \`build/\` or \`.gradle/\` cache).
-2. Open **Code On The Go** -> **Open Existing Project** -> select the extracted \`CreatorStudioJava\` folder.
+1. Download and extract \`RSRiya-CodeOnTheGo.zip\` into a **new empty folder** on your Android device storage (avoid overwriting an older \`build/\` or \`.gradle/\` cache).
+2. Open **Code On The Go** -> **Open Existing Project** -> select the extracted \`RSRiya\` folder.
 3. Let Gradle sync (\`Gradle 9.6.1\`, \`AGP 9.3.1\`, \`compileSdk 35\`, \`minSdk 24\`, Java 17). If updating an older folder, run **Clean** first.
-4. Tap **Run / Build APK** to install directly on your phone.
+4. Tap **Run / Build APK** to install directly on your phone. If Code On The Go shows \`Installation failed\` after \`BUILD SUCCESSFUL\`, open \`RSRiya/app/build/outputs/apk/debug/app-debug.apk\` in your phone's File Manager to install directly.
 
 ## 6 Python Tools -> Java Alternatives
 1. \`script_writer.py\` -> \`tools/ScriptWriterTool.java\`

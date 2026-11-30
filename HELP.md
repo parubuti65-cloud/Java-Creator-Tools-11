@@ -1,5 +1,7 @@
 # CreatorJava Studio APK & App Help Guide (తెలుగు + English)
 
+![CreatorJava Studio APK Visual Workflow Guide](src/assets/images/apk_help_workflow_1796050361176.jpg)
+
 యాప్ (APK) ఎలా ఇన్‌స్టాల్ చేసి వాడాలో పూర్తి స్టెప్-బై-స్టెప్ గైడ్.
 
 ---

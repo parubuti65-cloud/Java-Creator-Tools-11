@@ -270,15 +270,16 @@ export const CREATOR_SKILLS: CreatorSkillSpec[] = [
 
 export const UI_COPY = {
   en: {
-    brand: 'CreatorJava Studio',
+    brand: 'RS RIYA',
+    navVideo: 'Photo to Video',
     navTools: '6 Tools',
     navSkills: '11 Skills',
     navAndroid: 'Android & Win11',
-    navHistory: 'History & Backup',
-    downloadZip: 'Android ZIP',
-    heroTitle: '6 Java Creator Tools & 11 Skills for Code On The Go',
+    navHelp: 'Help Guide',
+    downloadZip: 'RS RIYA APK ZIP',
+    heroTitle: 'RS RIYA — Premium Creator & Photo-to-Video Studio',
     heroSubtitle:
-      'Complete Telugu + English YouTube creator suite. Test every tool live with Gemini AI, inspect the migrated Java/XML/Gradle codebase, and download a single ready-to-build ZIP for Code On The Go.',
+      'Upload 1–4 photos with synthesized sound for offline MP4/WebM reels, plus 6 Telugu + English YouTube creator tools & 11 skills ready for Code On The Go.',
     activeLanguageLabel: 'Output Language',
     uiLanguageLabel: 'Interface',
     runTool: 'Run Tool',
@@ -290,19 +291,20 @@ export const UI_COPY = {
     skillsApplied: 'Active Skills',
     emptyOutputTitle: 'Ready to generate',
     emptyOutputBody: 'Fill in the inputs on the left, choose any of the 11 creator skills, and run the tool.',
-    zipButtonFull: 'Download Code On The Go ZIP',
+    zipButtonFull: 'Download RS RIYA Android ZIP',
     buildingZip: 'Packaging ZIP...',
   },
   te: {
-    brand: 'CreatorJava Studio',
+    brand: 'RS RIYA',
+    navVideo: 'ఫొటో టూ వీడియో',
     navTools: '6 టూల్స్',
     navSkills: '11 స్కిల్స్',
     navAndroid: 'ఆండ్రాయిడ్ & Win11',
-    navHistory: 'హిస్టరీ & బ్యాకప్',
-    downloadZip: 'Android ZIP',
-    heroTitle: 'Code On The Go కోసం 6 Java టూల్స్ & 11 స్కిల్స్',
+    navHelp: 'హెల్ప్ గైడ్',
+    downloadZip: 'RS RIYA APK ZIP',
+    heroTitle: 'RS RIYA — ప్రీమియం క్రియేటర్ & ఫొటో-టూ-వీడియో స్టూడియో',
     heroSubtitle:
-      'తెలుగు + ఇంగ్లీష్ యూట్యూబ్ క్రియేటర్ సూట్. అన్ని టూల్స్‌ను ఇక్కడే లైవ్‌లో ఉపయోగించి, పూర్తి Java, XML, Gradle కోడ్‌ను ఒకే ZIP ఫైల్‌గా Code On The Go కోసం డౌన్‌లోడ్ చేసుకోండి.',
+      'ఫోటోలు అప్‌లోడ్ చేసి సౌండ్‌తో ఆఫ్‌లైన్ MP4/WebM వీడియోలు తయారు చేయండి. తెలుగు + ఇంగ్లీష్ 6 జావా టూల్స్ & 11 స్కిల్స్ Code On The Go కోసం సిద్ధంగా ఉన్నాయి.',
     activeLanguageLabel: 'అవుట్‌పుట్ భాష',
     uiLanguageLabel: 'ఇంటర్‌ఫేస్',
     runTool: 'టూల్ రన్ చేయండి',
@@ -314,7 +316,8 @@ export const UI_COPY = {
     skillsApplied: 'ఎంచుకున్న స్కిల్స్',
     emptyOutputTitle: 'ప్రారంభించడానికి సిద్ధంగా ఉంది',
     emptyOutputBody: 'ఎడమవైపు వివరాలను నమోదు చేసి, కావాల్సిన స్కిల్స్ ఎంచుకొని టూల్ రన్ చేయండి.',
-    zipButtonFull: 'Code On The Go ZIP డౌన్‌లోడ్ చేయండి',
+    zipButtonFull: 'RS RIYA Android ZIP డౌన్‌లోడ్ చేయండి',
     buildingZip: 'ZIP తయారవుతోంది...',
   },
 };
+

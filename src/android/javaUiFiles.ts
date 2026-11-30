@@ -62,6 +62,9 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.btnOpenHelp).setOnClickListener(v ->
                 startActivity(new Intent(this, HelpGuideActivity.class)));
+
+        findViewById(R.id.cardToolPromptVideo).setOnClickListener(v ->
+                startActivity(new Intent(this, PromptVideoActivity.class)));
     }
 
     @Override
@@ -830,6 +833,8 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryV
       content: String.raw`package com.creatorstudio.telugu.ui;
 
 import android.os.Bundle;
+import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
@@ -846,6 +851,13 @@ public class HelpGuideActivity extends AppCompatActivity {
 
         MaterialToolbar toolbar = findViewById(R.id.toolbarHelp);
         toolbar.setNavigationOnClickListener(v -> finish());
+
+        ImageView ivWorkflow = findViewById(R.id.ivHelpWorkflow);
+        int drawableId = getResources().getIdentifier("help_apk_workflow", "drawable", getPackageName());
+        if (drawableId != 0) {
+            ivWorkflow.setImageResource(drawableId);
+            ivWorkflow.setVisibility(View.VISIBLE);
+        }
 
         String guideText = buildGuideText();
         TextView tvHelp = findViewById(R.id.tvHelpContent);
@@ -884,6 +896,416 @@ public class HelpGuideActivity extends AppCompatActivity {
                 + "5. Star, Backup JSON & Restore:\n"
                 + "• ముఖ్యమైన ఎంట్రీలను '☆ Star' నొక్కి సేవ్ చేసుకోండి ('All / Starred' ఫిల్టర్).\n"
                 + "• 'Backup JSON' నొక్కి డేటా బ్యాకప్ చేయండి; కొత్త ఫోన్‌లో 'Restore' ద్వారా తిరిగి తెచ్చుకోండి.\n";
+    }
+}
+`,
+    },
+    {
+      path: 'app/src/main/java/com/creatorstudio/telugu/ui/PromptVideoActivity.java',
+      language: 'java',
+      content: String.raw`package com.creatorstudio.telugu.ui;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.MediaController;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.widget.VideoView;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import com.creatorstudio.telugu.R;
+import com.creatorstudio.telugu.export.PromptVideoEncoder;
+import com.creatorstudio.telugu.export.ShareHelper;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.textfield.TextInputEditText;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+public class PromptVideoActivity extends AppCompatActivity {
+
+    private TextInputEditText etPrompt;
+    private TextView tvStatus;
+    private TextView tvPhotoStatus;
+    private TextView tvAudioStatus;
+    private MaterialButton btnGenerate;
+    private MaterialButton btnClearPhotos;
+    private MaterialButton btnClearAudio;
+    private LinearLayout layoutPhotoThumbs;
+    private View cardVideoPreview;
+    private VideoView vvPreviewMp4;
+    private ImageView[] thumbViews;
+
+    private boolean portraitShorts = true;
+    private boolean teluguMode = true;
+    private boolean fullPhotoOnly = false;
+    private boolean fullHd1080p = true;
+    private int soundMode = PromptVideoEncoder.SOUND_BEAT;
+    private int vfxStyle = PromptVideoEncoder.VFX_FIRE;
+    private final List<File> cachedPhotoFiles = new ArrayList<>();
+    private File cachedAudioFile = null;
+    private File lastGeneratedMp4 = null;
+
+    private final ActivityResultLauncher<String> pickPhotosLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetMultipleContents(), uris -> {
+                if (uris != null && !uris.isEmpty()) {
+                    cachePickedPhotos(uris);
+                }
+            });
+
+    private final ActivityResultLauncher<String> pickAudioLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (uri != null) {
+                    cachePickedAudio(uri);
+                }
+            });
+
+    private final ActivityResultLauncher<String> saveMp4Launcher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("video/mp4"), uri -> {
+                if (uri != null && lastGeneratedMp4 != null && lastGeneratedMp4.exists()) {
+                    copyFileToUri(lastGeneratedMp4, uri);
+                }
+            });
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_prompt_video);
+
+        MaterialToolbar toolbar = findViewById(R.id.toolbarPromptVideo);
+        toolbar.setNavigationOnClickListener(v -> finish());
+
+        etPrompt = findViewById(R.id.etVideoPrompt);
+        tvStatus = findViewById(R.id.tvVideoStatus);
+        tvPhotoStatus = findViewById(R.id.tvPhotoStatus);
+        tvAudioStatus = findViewById(R.id.tvAudioStatus);
+        btnGenerate = findViewById(R.id.btnGenerateMp4);
+        btnClearPhotos = findViewById(R.id.btnClearPhotos);
+        btnClearAudio = findViewById(R.id.btnClearAudio);
+        layoutPhotoThumbs = findViewById(R.id.layoutPhotoThumbs);
+        cardVideoPreview = findViewById(R.id.cardVideoPreview);
+        vvPreviewMp4 = findViewById(R.id.vvPreviewMp4);
+        thumbViews = new ImageView[]{
+                findViewById(R.id.ivPhotoThumb1),
+                findViewById(R.id.ivPhotoThumb2),
+                findViewById(R.id.ivPhotoThumb3),
+                findViewById(R.id.ivPhotoThumb4)
+        };
+
+        MediaController mediaController = new MediaController(this);
+        mediaController.setAnchorView(vvPreviewMp4);
+        vvPreviewMp4.setMediaController(mediaController);
+
+        ChipGroup ratioGroup = findViewById(R.id.chipGroupVideoRatio);
+        ratioGroup.setOnCheckedStateChangeListener((g, ids) ->
+                portraitShorts = !ids.contains(R.id.chipRatioYoutube));
+
+        ChipGroup langGroup = findViewById(R.id.chipGroupVideoLang);
+        langGroup.setOnCheckedStateChangeListener((g, ids) ->
+                teluguMode = !ids.contains(R.id.chipVideoEnglish));
+
+        ChipGroup soundGroup = findViewById(R.id.chipGroupVideoSound);
+        soundGroup.setOnCheckedStateChangeListener((g, ids) -> {
+            if (ids.contains(R.id.chipSoundBeat)) {
+                soundMode = PromptVideoEncoder.SOUND_BEAT;
+            } else if (ids.contains(R.id.chipSoundVoice)) {
+                soundMode = PromptVideoEncoder.SOUND_VOICE_AND_MUSIC;
+            } else if (ids.contains(R.id.chipSoundCustom)) {
+                soundMode = PromptVideoEncoder.SOUND_CUSTOM;
+            } else if (ids.contains(R.id.chipSoundSilent)) {
+                soundMode = PromptVideoEncoder.SOUND_SILENT;
+            } else {
+                soundMode = PromptVideoEncoder.SOUND_CHIME;
+            }
+        });
+
+        ChipGroup vfxGroup = findViewById(R.id.chipGroupVideoVfx);
+        vfxGroup.setOnCheckedStateChangeListener((g, ids) -> {
+            if (ids.contains(R.id.chipVfxNeon)) {
+                vfxStyle = PromptVideoEncoder.VFX_NEON;
+            } else if (ids.contains(R.id.chipVfxClean)) {
+                vfxStyle = PromptVideoEncoder.VFX_CLEAN;
+            } else {
+                vfxStyle = PromptVideoEncoder.VFX_FIRE;
+            }
+        });
+
+        ChipGroup layoutGroup = findViewById(R.id.chipGroupPhotoLayout);
+        layoutGroup.setOnCheckedStateChangeListener((g, ids) ->
+                fullPhotoOnly = ids.contains(R.id.chipLayoutFullPhoto));
+
+        ChipGroup qualityGroup = findViewById(R.id.chipGroupVideoQuality);
+        qualityGroup.setOnCheckedStateChangeListener((g, ids) ->
+                fullHd1080p = !ids.contains(R.id.chipQuality720p));
+
+        findViewById(R.id.btnPickPhotos).setOnClickListener(v ->
+                pickPhotosLauncher.launch("image/*"));
+
+        btnClearPhotos.setOnClickListener(v -> {
+            cachedPhotoFiles.clear();
+            updatePhotoStatusUi();
+        });
+
+        findViewById(R.id.btnPickAudio).setOnClickListener(v ->
+                pickAudioLauncher.launch("audio/*"));
+
+        btnClearAudio.setOnClickListener(v -> {
+            cachedAudioFile = null;
+            updateAudioStatusUi();
+            if (soundMode == PromptVideoEncoder.SOUND_CUSTOM) {
+                Chip beatChip = findViewById(R.id.chipSoundBeat);
+                beatChip.setChecked(true);
+            }
+        });
+
+        findViewById(R.id.btnReplayMp4).setOnClickListener(v -> {
+            if (lastGeneratedMp4 != null && lastGeneratedMp4.exists()) {
+                vvPreviewMp4.seekTo(0);
+                vvPreviewMp4.start();
+            }
+        });
+
+        findViewById(R.id.btnVideoSample).setOnClickListener(v -> {
+            etPrompt.setText("ఫోన్‌లోనే Android App Build చేయడం ఎలా? ముందుగా ZIP extract చేయండి. Code On The Go లో Run నొక్కి APK ఇన్‌స్టాల్ చేయండి.");
+            Toast.makeText(this, "Sample prompt loaded", Toast.LENGTH_SHORT).show();
+        });
+
+        btnGenerate.setOnClickListener(v -> generateOfflineMp4());
+
+        findViewById(R.id.btnSaveMp4).setOnClickListener(v -> {
+            if (lastGeneratedMp4 == null || !lastGeneratedMp4.exists()) {
+                Toast.makeText(this, "Generate MP4 video first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            saveMp4Launcher.launch("rs_riya_video_" + System.currentTimeMillis() + ".mp4");
+        });
+
+        findViewById(R.id.btnShareMp4).setOnClickListener(v -> {
+            if (lastGeneratedMp4 == null || !lastGeneratedMp4.exists()) {
+                Toast.makeText(this, "Generate MP4 video first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ShareHelper.shareVideoFile(this, lastGeneratedMp4, "RS RIYA Video");
+        });
+
+        updatePhotoStatusUi();
+        updateAudioStatusUi();
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            if (vvPreviewMp4 != null) vvPreviewMp4.stopPlayback();
+        } catch (Exception ignored) {}
+        super.onDestroy();
+    }
+
+    private void cachePickedPhotos(List<Uri> uris) {
+        tvPhotoStatus.setText("Loading uploaded photos...");
+        new Thread(() -> {
+            File dir = new File(getCacheDir(), "picked_photos");
+            if (!dir.exists()) dir.mkdirs();
+
+            List<File> saved = new ArrayList<>();
+            int limit = Math.min(4, uris.size());
+            for (int i = 0; i < limit; i++) {
+                Bitmap bmp = PromptVideoEncoder.loadScaledBitmap(this, uris.get(i), 2160);
+                if (bmp != null) {
+                    File out = new File(dir, "photo_" + System.currentTimeMillis() + "_" + i + ".jpg");
+                    try (FileOutputStream fos = new FileOutputStream(out)) {
+                        bmp.compress(Bitmap.CompressFormat.JPEG, 98, fos);
+                        saved.add(out);
+                    } catch (IOException ignored) {
+                    } finally {
+                        bmp.recycle();
+                    }
+                }
+            }
+
+            runOnUiThread(() -> {
+                cachedPhotoFiles.clear();
+                cachedPhotoFiles.addAll(saved);
+                updatePhotoStatusUi();
+                Toast.makeText(this, saved.size() + " photo(s) uploaded!", Toast.LENGTH_SHORT).show();
+            });
+        }).start();
+    }
+
+    private void updatePhotoStatusUi() {
+        if (cachedPhotoFiles.isEmpty()) {
+            tvPhotoStatus.setText("No photos uploaded yet (Tap button above to pick 1-4 photos)");
+            btnClearPhotos.setVisibility(View.GONE);
+            layoutPhotoThumbs.setVisibility(View.GONE);
+            for (ImageView iv : thumbViews) {
+                iv.setImageDrawable(null);
+            }
+            return;
+        }
+
+        tvPhotoStatus.setText(cachedPhotoFiles.size() + " photo(s) uploaded · Ready for Photo-to-Video MP4");
+        btnClearPhotos.setVisibility(View.VISIBLE);
+        layoutPhotoThumbs.setVisibility(View.VISIBLE);
+
+        for (int i = 0; i < thumbViews.length; i++) {
+            if (i < cachedPhotoFiles.size()) {
+                thumbViews[i].setVisibility(View.VISIBLE);
+                Bitmap thumb = PromptVideoEncoder.loadScaledBitmap(this, Uri.fromFile(cachedPhotoFiles.get(i)), 240);
+                thumbViews[i].setImageBitmap(thumb);
+            } else {
+                thumbViews[i].setVisibility(View.INVISIBLE);
+                thumbViews[i].setImageDrawable(null);
+            }
+        }
+    }
+
+    private void cachePickedAudio(Uri uri) {
+        tvAudioStatus.setText("Loading custom MP3 / audio...");
+        new Thread(() -> {
+            File dir = new File(getCacheDir(), "picked_audio");
+            if (!dir.exists()) dir.mkdirs();
+            File out = new File(dir, "custom_bgm_" + System.currentTimeMillis() + ".audio");
+            boolean ok = false;
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 FileOutputStream fos = new FileOutputStream(out)) {
+                if (in != null) {
+                    byte[] buf = new byte[8192];
+                    int len;
+                    while ((len = in.read(buf)) > 0) {
+                        fos.write(buf, 0, len);
+                    }
+                    ok = true;
+                }
+            } catch (IOException ignored) {
+            }
+
+            final boolean success = ok;
+            runOnUiThread(() -> {
+                if (success) {
+                    cachedAudioFile = out;
+                    soundMode = PromptVideoEncoder.SOUND_CUSTOM;
+                    Chip customChip = findViewById(R.id.chipSoundCustom);
+                    customChip.setChecked(true);
+                    updateAudioStatusUi();
+                    Toast.makeText(this, "Custom MP3 song attached!", Toast.LENGTH_SHORT).show();
+                } else {
+                    tvAudioStatus.setText("Could not load audio file — try an MP3 or M4A song.");
+                }
+            });
+        }).start();
+    }
+
+    private void updateAudioStatusUi() {
+        if (cachedAudioFile == null || !cachedAudioFile.exists()) {
+            tvAudioStatus.setText("Optional: Upload your own MP3 / BGM song from phone");
+            btnClearAudio.setVisibility(View.GONE);
+            return;
+        }
+        tvAudioStatus.setText("Custom Song Ready (" + (cachedAudioFile.length() / 1024) + " KB)");
+        btnClearAudio.setVisibility(View.VISIBLE);
+    }
+
+    private void generateOfflineMp4() {
+        String prompt = etPrompt.getText() != null ? etPrompt.getText().toString() : "";
+        List<PromptVideoEncoder.Scene> scenes = PromptVideoEncoder.buildScenesFromPrompt(prompt, teluguMode);
+        List<File> filesCopy = new ArrayList<>(cachedPhotoFiles);
+        File audioCopy = cachedAudioFile;
+
+        btnGenerate.setEnabled(false);
+        try {
+            vvPreviewMp4.stopPlayback();
+        } catch (Exception ignored) {}
+        cardVideoPreview.setVisibility(View.GONE);
+
+        String modeLabel = filesCopy.isEmpty() ? "Text Scenes" : (filesCopy.size() + " Photos" + (fullPhotoOnly ? " (Full VFX)" : " + Text"));
+        String qualLabel = fullHd1080p ? "1080p Full HD" : "720p HD";
+        tvStatus.setText("Encoding " + modeLabel + " (" + (portraitShorts ? "9:16" : "16:9") + " · " + qualLabel + " · 30fps)...\nPlease wait a few seconds.");
+
+        new Thread(() -> {
+            List<Bitmap> loadedBitmaps = new ArrayList<>();
+            try {
+                for (File f : filesCopy) {
+                    Bitmap bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
+                    if (bmp != null) loadedBitmaps.add(bmp);
+                }
+
+                File mp4 = PromptVideoEncoder.renderPromptVideo(
+                        this,
+                        scenes,
+                        loadedBitmaps,
+                        portraitShorts,
+                        3,
+                        soundMode,
+                        teluguMode,
+                        vfxStyle,
+                        fullPhotoOnly,
+                        audioCopy,
+                        fullHd1080p
+                );
+
+                runOnUiThread(() -> {
+                    lastGeneratedMp4 = mp4;
+                    btnGenerate.setEnabled(true);
+                    StringBuilder summary = new StringBuilder();
+                    summary.append("RS RIYA MP4 Ready (")
+                            .append(mp4.length() / 1024).append(" KB · 12s · ").append(qualLabel).append(" · 30fps · ")
+                            .append(loadedBitmaps.isEmpty() ? "Text" : (loadedBitmaps.size() + " Photos"))
+                            .append(soundMode == PromptVideoEncoder.SOUND_SILENT ? " · Silent" : " · With Audio")
+                            .append(")\n\n");
+                    for (PromptVideoEncoder.Scene s : scenes) {
+                        summary.append(s.label).append(": ").append(s.heading).append("\n");
+                    }
+                    tvStatus.setText(summary.toString());
+
+                    cardVideoPreview.setVisibility(View.VISIBLE);
+                    vvPreviewMp4.setVideoURI(Uri.fromFile(mp4));
+                    vvPreviewMp4.setOnPreparedListener(mp -> {
+                        mp.setLooping(true);
+                        mp.start();
+                    });
+                    vvPreviewMp4.start();
+
+                    Toast.makeText(this, "MP4 ready — playing preview!", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    btnGenerate.setEnabled(true);
+                    tvStatus.setText("Video encoding error on this device: " + e.getMessage());
+                });
+            } finally {
+                for (Bitmap b : loadedBitmaps) {
+                    if (b != null && !b.isRecycled()) b.recycle();
+                }
+            }
+        }).start();
+    }
+
+    private void copyFileToUri(File source, Uri targetUri) {
+        try (InputStream in = new FileInputStream(source);
+             OutputStream out = getContentResolver().openOutputStream(targetUri)) {
+            if (out == null) return;
+            byte[] buf = new byte[8192];
+            int len;
+            while ((len = in.read(buf)) > 0) {
+                out.write(buf, 0, len);
+            }
+            Toast.makeText(this, "MP4 saved to device!", Toast.LENGTH_SHORT).show();
+        } catch (IOException e) {
+            Toast.makeText(this, "Save MP4 failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 }
 `,
