@@ -789,6 +789,10 @@ public final class PromptVideoEncoder {
     private static final int VIDEO_FPS = 30;
     private static final long FRAME_DURATION_US = 33_333L;
 
+    public interface ProgressListener {
+        void onProgress(int percent, int currentFrame, int totalFrames);
+    }
+
     public static final class Scene {
         public final String label;
         public final String heading;
@@ -959,17 +963,35 @@ public final class PromptVideoEncoder {
             File customAudioFile,
             boolean fullHd1080p
     ) throws IOException {
+        int totalSeconds = Math.max(4, scenes.size() * secondsPerScene);
+        return renderPromptVideoWithDuration(context, scenes, photos, portraitShorts, totalSeconds, soundMode, teluguVoice, vfxStyle, fullPhotoOnly, customAudioFile, fullHd1080p, null);
+    }
+
+    public static File renderPromptVideoWithDuration(
+            Context context,
+            List<Scene> scenes,
+            List<Bitmap> photos,
+            boolean portraitShorts,
+            int totalSeconds,
+            int soundMode,
+            boolean teluguVoice,
+            int vfxStyle,
+            boolean fullPhotoOnly,
+            File customAudioFile,
+            boolean fullHd1080p,
+            ProgressListener progressListener
+    ) throws IOException {
         File outDir = new File(context.getCacheDir(), "videos");
         if (!outDir.exists() && !outDir.mkdirs()) {
             throw new IOException("Unable to create videos directory");
         }
         File mp4File = new File(outDir, "rs_riya_video_" + System.currentTimeMillis() + ".mp4");
 
-        int totalSeconds = Math.max(4, scenes.size() * secondsPerScene);
+        int safeTotalSeconds = Math.max(4, totalSeconds);
         EncodedAudioTrack encodedAudio = null;
         if (soundMode != SOUND_SILENT) {
             try {
-                short[] pcm = buildPcmAudioTrack(context, scenes, secondsPerScene, totalSeconds, soundMode, teluguVoice, customAudioFile);
+                short[] pcm = buildPcmAudioTrack(context, scenes, safeTotalSeconds, soundMode, teluguVoice, customAudioFile);
                 encodedAudio = encodePcmToAac(pcm);
             } catch (Exception ignored) {
                 encodedAudio = null;
@@ -980,7 +1002,7 @@ public final class PromptVideoEncoder {
             try {
                 int w1080 = portraitShorts ? 1080 : 1920;
                 int h1080 = portraitShorts ? 1920 : 1080;
-                encodeVideoToMp4(mp4File, w1080, h1080, 10_000_000, scenes, photos, portraitShorts, secondsPerScene, vfxStyle, fullPhotoOnly, encodedAudio);
+                encodeVideoToMp4(mp4File, w1080, h1080, 10_000_000, scenes, photos, portraitShorts, safeTotalSeconds, vfxStyle, fullPhotoOnly, encodedAudio, progressListener);
                 return mp4File;
             } catch (Exception ignored) {
                 if (mp4File.exists()) mp4File.delete();
@@ -989,7 +1011,7 @@ public final class PromptVideoEncoder {
 
         int w720 = portraitShorts ? 720 : 1280;
         int h720 = portraitShorts ? 1280 : 720;
-        encodeVideoToMp4(mp4File, w720, h720, 6_000_000, scenes, photos, portraitShorts, secondsPerScene, vfxStyle, fullPhotoOnly, encodedAudio);
+        encodeVideoToMp4(mp4File, w720, h720, 6_000_000, scenes, photos, portraitShorts, safeTotalSeconds, vfxStyle, fullPhotoOnly, encodedAudio, progressListener);
         return mp4File;
     }
 
@@ -1001,14 +1023,16 @@ public final class PromptVideoEncoder {
             List<Scene> scenes,
             List<Bitmap> photos,
             boolean portraitShorts,
-            int secondsPerScene,
+            int totalSeconds,
             int vfxStyle,
             boolean fullPhotoOnly,
-            EncodedAudioTrack encodedAudio
+            EncodedAudioTrack encodedAudio,
+            ProgressListener progressListener
     ) throws IOException {
         int fps = VIDEO_FPS;
-        int framesPerScene = Math.max(fps, secondsPerScene * fps);
-        int totalFrames = scenes.size() * framesPerScene;
+        int totalFrames = Math.max(fps * 4, totalSeconds * fps);
+        float framesPerScene = totalFrames / (float) Math.max(1, scenes.size());
+        int secondsPerScene = Math.max(1, Math.round(totalSeconds / (float) Math.max(1, scenes.size())));
 
         MediaFormat format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height);
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
@@ -1027,11 +1051,12 @@ public final class PromptVideoEncoder {
         MediaMuxer muxer = new MediaMuxer(mp4File.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
         MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
         long[] muxerState = new long[]{-1L, 0L, -1L}; // [videoTrackIndex, started(0/1), lastVideoPtsUs]
+        int lastPct = -5;
 
         try {
             for (int f = 0; f < totalFrames; f++) {
-                int sIdx = Math.min(scenes.size() - 1, f / framesPerScene);
-                float progress = (float) (f % framesPerScene) / (float) framesPerScene;
+                int sIdx = Math.min(scenes.size() - 1, (int) (f / framesPerScene));
+                float progress = Math.max(0f, Math.min(1f, (f - sIdx * framesPerScene) / framesPerScene));
                 Bitmap scenePhoto = (photos != null && !photos.isEmpty())
                         ? photos.get(sIdx % photos.size())
                         : null;
@@ -1044,10 +1069,21 @@ public final class PromptVideoEncoder {
                 }
 
                 drainVideoEncoder(codec, muxer, bufferInfo, muxerState, encodedAudio, false);
+
+                if (progressListener != null) {
+                    int pct = Math.min(99, (int) (((f + 1) * 100L) / totalFrames));
+                    if (pct >= lastPct + 5 || f == totalFrames - 1) {
+                        lastPct = pct;
+                        progressListener.onProgress(pct, f + 1, totalFrames);
+                    }
+                }
             }
 
             codec.signalEndOfInputStream();
             drainVideoEncoder(codec, muxer, bufferInfo, muxerState, encodedAudio, true);
+            if (progressListener != null) {
+                progressListener.onProgress(100, totalFrames, totalFrames);
+            }
         } finally {
             try {
                 codec.stop();
@@ -1066,7 +1102,6 @@ public final class PromptVideoEncoder {
     private static short[] buildPcmAudioTrack(
             Context context,
             List<Scene> scenes,
-            int secondsPerScene,
             int totalSeconds,
             int soundMode,
             boolean teluguVoice,
@@ -1092,7 +1127,7 @@ public final class PromptVideoEncoder {
         double[] fifthFreqs = {392.00, 293.66, 329.63, 261.63};
         double[] chimeFreqs = {523.25, 587.33, 659.25, 783.99};
 
-        int samplesPerScene = Math.max(1, secondsPerScene * SAMPLE_RATE);
+        int samplesPerScene = Math.max(1, totalSamples / Math.max(1, scenes.size()));
         boolean beatMode = (soundMode == SOUND_BEAT);
 
         for (int i = 0; i < totalSamples; i++) {

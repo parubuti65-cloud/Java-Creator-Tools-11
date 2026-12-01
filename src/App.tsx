@@ -3,6 +3,7 @@ import { downloadCodeOnTheGoZip, downloadWin11DesktopZip } from './android/zipBu
 import { AndroidProjectExplorer } from './components/AndroidProjectExplorer';
 import { HelpVisualGuide } from './components/HelpVisualGuide';
 import { HistoryBackupView } from './components/HistoryBackupView';
+import { MediaAnalyzerView } from './components/MediaAnalyzerView';
 import { PromptToVideoView } from './components/PromptToVideoView';
 import { SkillsDirectory } from './components/SkillsDirectory';
 import { ToolsWorkspace } from './components/ToolsWorkspace';
@@ -23,6 +24,7 @@ export default function App() {
   const [locale, setLocale] = useState<UiLocale>('en');
   const [activeTool, setActiveTool] = useState<ToolId>('script_writer');
   const [toolsSubMode, setToolsSubMode] = useState<'text' | 'video'>('text');
+  const [analyzerPrompt, setAnalyzerPrompt] = useState<string | null>(null);
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([
     'skill_01_hook_architecture',
     'skill_03_bilingual_tenglish',
@@ -206,7 +208,16 @@ export default function App() {
       </div>
 
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 py-8">
-        {activeTab === 'video' && <PromptToVideoView locale={locale} />}
+        {activeTab === 'video' && <PromptToVideoView locale={locale} initialPrompt={analyzerPrompt} />}
+        {activeTab === 'analyzer' && (
+          <MediaAnalyzerView
+            locale={locale}
+            onUsePromptInVideo={(promptText) => {
+              setAnalyzerPrompt(promptText);
+              setActiveTab('video');
+            }}
+          />
+        )}
 
         {activeTab === 'tools' && (
           <div className="space-y-6">

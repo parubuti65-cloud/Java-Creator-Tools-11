@@ -1,7 +1,7 @@
 import { Crown, Download } from 'lucide-react';
 import { UI_COPY, type UiLocale } from '../data/creatorArchitecture';
 
-export type ActiveTab = 'video' | 'tools' | 'skills' | 'android' | 'history' | 'help';
+export type ActiveTab = 'video' | 'analyzer' | 'tools' | 'skills' | 'android' | 'history' | 'help';
 
 interface TopNavProps {
   activeTab: ActiveTab;
@@ -22,6 +22,7 @@ export function TopNav({
 
   const navItems: Array<{ id: ActiveTab; label: string }> = [
     { id: 'video', label: copy.navVideo },
+    { id: 'analyzer', label: copy.navAnalyzer },
     { id: 'tools', label: copy.navTools },
     { id: 'skills', label: copy.navSkills },
     { id: 'android', label: copy.navAndroid },

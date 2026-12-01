@@ -16,6 +16,7 @@ import type { OutputLanguage, UiLocale } from '../data/creatorArchitecture';
 
 interface PromptToVideoViewProps {
   locale: UiLocale;
+  initialPrompt?: string | null;
 }
 
 type VideoRatio = '16:9' | '9:16';
@@ -481,11 +482,19 @@ function scheduleSynthAudioTrack(
   }
 }
 
-export function PromptToVideoView({ locale }: PromptToVideoViewProps) {
-  const [prompt, setPrompt] = useState(
-    'ఫోన్‌లోనే Android App Build చేయడం ఎలా? ముందుగా ZIP extract చేయండి. Code On The Go లో Run నొక్కి APK ఇన్‌స్టాల్ చేయండి.'
-  );
+export function PromptToVideoView({ locale, initialPrompt }: PromptToVideoViewProps) {
   const [language, setLanguage] = useState<OutputLanguage>('bilingual');
+  const [prompt, setPrompt] = useState(
+    initialPrompt ||
+      'ఫోన్‌లోనే Android App Build చేయడం ఎలా? ముందుగా ZIP extract చేయండి. Code On The Go లో Run నొక్కి APK ఇన్‌స్టాల్ చేయండి.'
+  );
+  useEffect(() => {
+    if (initialPrompt && initialPrompt.trim().length > 0) {
+      setPrompt(initialPrompt);
+      setScenes(buildOfflineScenesFromPrompt(initialPrompt, language));
+      setSceneIdx(0);
+    }
+  }, [initialPrompt, language]);
   const [ratio, setRatio] = useState<VideoRatio>('16:9');
   const [theme, setTheme] = useState<VideoTheme>('cobalt');
   const [vfxStyle, setVfxStyle] = useState<VfxStyle>('fire');
@@ -792,6 +801,7 @@ export function PromptToVideoView({ locale }: PromptToVideoViewProps) {
     const msPerScene = secondsPerScene * 1000;
     const totalMs = msPerScene * scenes.length;
     const recStart = performance.now();
+    let lastReportedPct = -5;
 
     const step = (now: number) => {
       const elapsed = now - recStart;
@@ -801,7 +811,16 @@ export function PromptToVideoView({ locale }: PromptToVideoViewProps) {
       }
       const idx = Math.min(scenes.length - 1, Math.floor(elapsed / msPerScene));
       const prog = (elapsed % msPerScene) / msPerScene;
+      const pct = Math.min(99, Math.round((elapsed / totalMs) * 100));
       setSceneIdx(idx);
+      if (pct >= lastReportedPct + 5) {
+        lastReportedPct = pct;
+        setExportStatus(
+          locale === 'te'
+            ? `సౌండ్ + ఫోటోలతో ${totalSeconds}s వీడియో తయారవుతోంది (${pct}%)...`
+            : `Rendering ${totalSeconds}s video (${pct}%)...`
+        );
+      }
       if (ctx) {
         renderPromptVideoFrame(
           ctx,
@@ -1090,9 +1109,11 @@ export function PromptToVideoView({ locale }: PromptToVideoViewProps) {
               onChange={(e) => setSecondsPerScene(Number(e.target.value))}
               className="w-full px-2.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg tabular-nums"
             >
-              <option value={2}>8s (2s/ea)</option>
-              <option value={3}>12s (3s/ea)</option>
-              <option value={4}>16s (4s/ea)</option>
+              <option value={2}>8s (2s/scene)</option>
+              <option value={3}>12s (3s/scene)</option>
+              <option value={5}>20s (5s/scene)</option>
+              <option value={7.5}>30s (Short)</option>
+              <option value={15}>60s (Full Short)</option>
             </select>
           </div>
         </div>

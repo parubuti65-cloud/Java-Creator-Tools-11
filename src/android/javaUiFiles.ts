@@ -65,6 +65,9 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.cardToolPromptVideo).setOnClickListener(v ->
                 startActivity(new Intent(this, PromptVideoActivity.class)));
+
+        findViewById(R.id.cardToolMediaAnalyzer).setOnClickListener(v ->
+                startActivity(new Intent(this, MediaAnalyzerActivity.class)));
     }
 
     @Override
@@ -954,6 +957,7 @@ public class PromptVideoActivity extends AppCompatActivity {
     private boolean teluguMode = true;
     private boolean fullPhotoOnly = false;
     private boolean fullHd1080p = true;
+    private int totalDurationSeconds = 12;
     private int soundMode = PromptVideoEncoder.SOUND_BEAT;
     private int vfxStyle = PromptVideoEncoder.VFX_FIRE;
     private final List<File> cachedPhotoFiles = new ArrayList<>();
@@ -1052,6 +1056,19 @@ public class PromptVideoActivity extends AppCompatActivity {
         qualityGroup.setOnCheckedStateChangeListener((g, ids) ->
                 fullHd1080p = !ids.contains(R.id.chipQuality720p));
 
+        ChipGroup durationGroup = findViewById(R.id.chipGroupVideoDuration);
+        durationGroup.setOnCheckedStateChangeListener((g, ids) -> {
+            if (ids.contains(R.id.chipDuration20s)) {
+                totalDurationSeconds = 20;
+            } else if (ids.contains(R.id.chipDuration30s)) {
+                totalDurationSeconds = 30;
+            } else if (ids.contains(R.id.chipDuration60s)) {
+                totalDurationSeconds = 60;
+            } else {
+                totalDurationSeconds = 12;
+            }
+        });
+
         findViewById(R.id.btnPickPhotos).setOnClickListener(v ->
                 pickPhotosLauncher.launch("image/*"));
 
@@ -1101,6 +1118,11 @@ public class PromptVideoActivity extends AppCompatActivity {
             }
             ShareHelper.shareVideoFile(this, lastGeneratedMp4, "RS RIYA Video");
         });
+
+        String prefillPrompt = getIntent().getStringExtra("extra_prompt");
+        if (prefillPrompt != null && !prefillPrompt.trim().isEmpty()) {
+            etPrompt.setText(prefillPrompt.trim());
+        }
 
         updatePhotoStatusUi();
         updateAudioStatusUi();
@@ -1232,7 +1254,8 @@ public class PromptVideoActivity extends AppCompatActivity {
 
         String modeLabel = filesCopy.isEmpty() ? "Text Scenes" : (filesCopy.size() + " Photos" + (fullPhotoOnly ? " (Full VFX)" : " + Text"));
         String qualLabel = fullHd1080p ? "1080p Full HD" : "720p HD";
-        tvStatus.setText("Encoding " + modeLabel + " (" + (portraitShorts ? "9:16" : "16:9") + " · " + qualLabel + " · 30fps)...\nPlease wait a few seconds.");
+        int durationSec = totalDurationSeconds;
+        tvStatus.setText("Encoding " + durationSec + "s · " + modeLabel + " (" + (portraitShorts ? "9:16" : "16:9") + " · " + qualLabel + " · 30fps)...\n0%");
 
         new Thread(() -> {
             List<Bitmap> loadedBitmaps = new ArrayList<>();
@@ -1242,18 +1265,20 @@ public class PromptVideoActivity extends AppCompatActivity {
                     if (bmp != null) loadedBitmaps.add(bmp);
                 }
 
-                File mp4 = PromptVideoEncoder.renderPromptVideo(
+                File mp4 = PromptVideoEncoder.renderPromptVideoWithDuration(
                         this,
                         scenes,
                         loadedBitmaps,
                         portraitShorts,
-                        3,
+                        durationSec,
                         soundMode,
                         teluguMode,
                         vfxStyle,
                         fullPhotoOnly,
                         audioCopy,
-                        fullHd1080p
+                        fullHd1080p,
+                        (pct, currentFrame, totalFrames) -> runOnUiThread(() ->
+                                tvStatus.setText("Encoding " + durationSec + "s · " + qualLabel + " · 30fps...\n" + pct + "% (" + currentFrame + "/" + totalFrames + " frames)"))
                 );
 
                 runOnUiThread(() -> {
@@ -1261,7 +1286,7 @@ public class PromptVideoActivity extends AppCompatActivity {
                     btnGenerate.setEnabled(true);
                     StringBuilder summary = new StringBuilder();
                     summary.append("RS RIYA MP4 Ready (")
-                            .append(mp4.length() / 1024).append(" KB · 12s · ").append(qualLabel).append(" · 30fps · ")
+                            .append(mp4.length() / 1024).append(" KB · ").append(durationSec).append("s · ").append(qualLabel).append(" · 30fps · ")
                             .append(loadedBitmaps.isEmpty() ? "Text" : (loadedBitmaps.size() + " Photos"))
                             .append(soundMode == PromptVideoEncoder.SOUND_SILENT ? " · Silent" : " · With Audio")
                             .append(")\n\n");
@@ -1310,5 +1335,368 @@ public class PromptVideoActivity extends AppCompatActivity {
 }
 `,
     },
+    {
+      path: 'app/src/main/java/com/creatorstudio/telugu/ui/MediaAnalyzerActivity.java',
+      language: 'java',
+      content: String.raw`package com.creatorstudio.telugu.ui;
+
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.media.MediaMetadataRetriever;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import com.creatorstudio.telugu.R;
+import com.creatorstudio.telugu.export.PromptVideoEncoder;
+import com.creatorstudio.telugu.export.ShareHelper;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.ChipGroup;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.label.ImageLabel;
+import com.google.mlkit.vision.label.ImageLabeler;
+import com.google.mlkit.vision.label.ImageLabeling;
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+public class MediaAnalyzerActivity extends AppCompatActivity {
+
+    private TextView tvStatus;
+    private TextView tvResult;
+    private View cardFrames;
+    private ImageView ivPhotoPreview;
+    private LinearLayout layoutVideoFrames;
+    private ImageView ivFrame1, ivFrame2, ivFrame3;
+    private MaterialButton btnPickPhoto, btnPickVideo;
+
+    private boolean teluguMode = true;
+    private String latestReport = "";
+    private String suggestedVideoPrompt = "";
+    private ImageLabeler labeler;
+
+    private final ActivityResultLauncher<String> pickPhotoLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (uri != null) {
+                    analyzePhotoUri(uri);
+                }
+            });
+
+    private final ActivityResultLauncher<String> pickVideoLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (uri != null) {
+                    analyzeVideoUri(uri);
+                }
+            });
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_media_analyzer);
+
+        MaterialToolbar toolbar = findViewById(R.id.toolbarMediaAnalyzer);
+        toolbar.setNavigationOnClickListener(v -> finish());
+
+        tvStatus = findViewById(R.id.tvAnalyzeStatus);
+        tvResult = findViewById(R.id.tvAnalyzeResult);
+        cardFrames = findViewById(R.id.cardAnalyzeFrames);
+        ivPhotoPreview = findViewById(R.id.ivAnalyzePhotoPreview);
+        layoutVideoFrames = findViewById(R.id.layoutAnalyzeVideoFrames);
+        ivFrame1 = findViewById(R.id.ivAnalyzeFrame1);
+        ivFrame2 = findViewById(R.id.ivAnalyzeFrame2);
+        ivFrame3 = findViewById(R.id.ivAnalyzeFrame3);
+        btnPickPhoto = findViewById(R.id.btnAnalyzePickPhoto);
+        btnPickVideo = findViewById(R.id.btnAnalyzePickVideo);
+
+        labeler = ImageLabeling.getClient(
+                new ImageLabelerOptions.Builder().setConfidenceThreshold(0.55f).build());
+
+        ChipGroup langGroup = findViewById(R.id.chipGroupAnalyzeLang);
+        langGroup.setOnCheckedStateChangeListener((g, ids) ->
+                teluguMode = !ids.contains(R.id.chipAnalyzeEnglish));
+
+        btnPickPhoto.setOnClickListener(v -> pickPhotoLauncher.launch("image/*"));
+        btnPickVideo.setOnClickListener(v -> pickVideoLauncher.launch("video/*"));
+
+        findViewById(R.id.btnAnalyzeCopy).setOnClickListener(v -> {
+            if (latestReport.isEmpty()) {
+                Toast.makeText(this, "Analyze a photo or video first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ShareHelper.copyToClipboard(this, "RS RIYA Media Analysis", latestReport);
+            Toast.makeText(this, "Analysis copied", Toast.LENGTH_SHORT).show();
+        });
+
+        findViewById(R.id.btnAnalyzeShare).setOnClickListener(v -> {
+            if (latestReport.isEmpty()) {
+                Toast.makeText(this, "Analyze a photo or video first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ShareHelper.shareText(this, "RS RIYA — Photo & Video Analysis", latestReport);
+        });
+
+        findViewById(R.id.btnAnalyzeToVideo).setOnClickListener(v -> {
+            Intent intent = new Intent(this, PromptVideoActivity.class);
+            if (!suggestedVideoPrompt.isEmpty()) {
+                intent.putExtra("extra_prompt", suggestedVideoPrompt);
+            }
+            startActivity(intent);
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            if (labeler != null) labeler.close();
+        } catch (Exception ignored) {}
+        super.onDestroy();
+    }
+
+    private void setBusy(boolean busy, String statusMsg) {
+        btnPickPhoto.setEnabled(!busy);
+        btnPickVideo.setEnabled(!busy);
+        tvStatus.setText(statusMsg);
+    }
+
+    private void analyzePhotoUri(Uri uri) {
+        setBusy(true, teluguMode ? "ML Kit ద్వారా ఫోటో పరిశీలిస్తోంది..." : "Analyzing photo on-device via ML Kit...");
+        new Thread(() -> {
+            Bitmap bmp = PromptVideoEncoder.loadScaledBitmap(this, uri, 1080);
+            if (bmp == null) {
+                runOnUiThread(() -> setBusy(false, "Could not load selected photo."));
+                return;
+            }
+            List<ImageLabel> labels = runMlKitBlocking(bmp);
+            String lighting = estimateLighting(bmp, teluguMode);
+            int w = bmp.getWidth();
+            int h = bmp.getHeight();
+            String report = buildPhotoReport(labels, lighting, w, h);
+
+            runOnUiThread(() -> {
+                cardFrames.setVisibility(View.VISIBLE);
+                ivPhotoPreview.setVisibility(View.VISIBLE);
+                layoutVideoFrames.setVisibility(View.GONE);
+                ivPhotoPreview.setImageBitmap(bmp);
+                latestReport = report;
+                tvResult.setText(report);
+                setBusy(false, teluguMode
+                        ? "Photo Analysis పూర్తయింది (100% ఆఫ్‌లైన్ ML Kit)"
+                        : "Photo Analysis Complete (100% On-Device ML Kit)");
+            });
+        }).start();
+    }
+
+    private void analyzeVideoUri(Uri uri) {
+        setBusy(true, teluguMode
+                ? "వీడియో నుండి 3 నమూనా ఫ్రేమ్‌లను పరిశీలిస్తోంది..."
+                : "Inspecting 3 sample frames via ML Kit...");
+
+        new Thread(() -> {
+            MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+            List<Bitmap> frames = new ArrayList<>();
+            long durationMs = 0L;
+            int vw = 0;
+            int vh = 0;
+            try {
+                retriever.setDataSource(this, uri);
+                String durStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                String wStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+                String hStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+                if (durStr != null) durationMs = Long.parseLong(durStr);
+                if (wStr != null) vw = Integer.parseInt(wStr);
+                if (hStr != null) vh = Integer.parseInt(hStr);
+
+                long safeDurUs = Math.max(1_000_000L, durationMs * 1000L);
+                long[] sampleTimesUs = new long[]{
+                        (long) (safeDurUs * 0.15),
+                        (long) (safeDurUs * 0.50),
+                        (long) (safeDurUs * 0.85)
+                };
+
+                for (long tUs : sampleTimesUs) {
+                    Bitmap frame = retriever.getFrameAtTime(tUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    if (frame != null) {
+                        frames.add(frame);
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                try {
+                    retriever.release();
+                } catch (Exception ignored) {}
+            }
+
+            if (frames.isEmpty()) {
+                runOnUiThread(() -> setBusy(false, "Could not extract sample frames from this video."));
+                return;
+            }
+
+            Map<String, Float> aggregated = new LinkedHashMap<>();
+            List<String> perFrameNotes = new ArrayList<>();
+            for (int i = 0; i < frames.size(); i++) {
+                Bitmap fBmp = frames.get(i);
+                List<ImageLabel> labels = runMlKitBlocking(fBmp);
+                StringBuilder frameLabels = new StringBuilder();
+                int count = Math.min(3, labels.size());
+                for (int j = 0; j < count; j++) {
+                    ImageLabel lbl = labels.get(j);
+                    if (j > 0) frameLabels.append(", ");
+                    frameLabels.append(lbl.getText()).append(" (").append(Math.round(lbl.getConfidence() * 100)).append("%)");
+                    Float prev = aggregated.get(lbl.getText());
+                    if (prev == null || lbl.getConfidence() > prev) {
+                        aggregated.put(lbl.getText(), lbl.getConfidence());
+                    }
+                }
+                String light = estimateLighting(fBmp, teluguMode);
+                perFrameNotes.add((teluguMode ? "ఫ్రేమ్ #" : "Frame #") + (i + 1) + ": "
+                        + (frameLabels.length() > 0 ? frameLabels.toString() : "General scene")
+                        + " · " + light);
+            }
+
+            String report = buildVideoReport(aggregated, perFrameNotes, durationMs, vw, vh);
+
+            runOnUiThread(() -> {
+                cardFrames.setVisibility(View.VISIBLE);
+                ivPhotoPreview.setVisibility(View.GONE);
+                layoutVideoFrames.setVisibility(View.VISIBLE);
+                ivFrame1.setImageBitmap(frames.size() > 0 ? frames.get(0) : null);
+                ivFrame2.setImageBitmap(frames.size() > 1 ? frames.get(1) : null);
+                ivFrame3.setImageBitmap(frames.size() > 2 ? frames.get(2) : null);
+                latestReport = report;
+                tvResult.setText(report);
+                setBusy(false, teluguMode
+                        ? "Video Analysis పూర్తయింది (3 ఫ్రేమ్‌లు · ఆఫ్‌లైన్ ML Kit)"
+                        : "Video Analysis Complete (3 Sample Frames · On-Device ML Kit)");
+            });
+        }).start();
+    }
+
+    private List<ImageLabel> runMlKitBlocking(Bitmap bmp) {
+        final List<ImageLabel> result = new ArrayList<>();
+        final CountDownLatch latch = new CountDownLatch(1);
+        try {
+            InputImage image = InputImage.fromBitmap(bmp, 0);
+            labeler.process(image)
+                    .addOnSuccessListener(labels -> {
+                        if (labels != null) result.addAll(labels);
+                        latch.countDown();
+                    })
+                    .addOnFailureListener(e -> latch.countDown());
+            latch.await(6, TimeUnit.SECONDS);
+        } catch (Exception ignored) {}
+        return result;
+    }
+
+    private String estimateLighting(Bitmap bmp, boolean te) {
+        int stepX = Math.max(1, bmp.getWidth() / 24);
+        int stepY = Math.max(1, bmp.getHeight() / 24);
+        long lumaSum = 0;
+        int samples = 0;
+        for (int y = 0; y < bmp.getHeight(); y += stepY) {
+            for (int x = 0; x < bmp.getWidth(); x += stepX) {
+                int p = bmp.getPixel(x, y);
+                int r = (p >> 16) & 0xFF;
+                int g = (p >> 8) & 0xFF;
+                int b = p & 0xFF;
+                lumaSum += (long) (0.299 * r + 0.587 * g + 0.114 * b);
+                samples++;
+            }
+        }
+        int bright = (int) ((lumaSum / Math.max(1, samples)) * 100 / 255);
+        if (bright < 34) return te ? "డార్క్/సినిమాటిక్ (" + bright + "%)" : "Low-Light/Cinematic (" + bright + "%)";
+        if (bright > 70) return te ? "బ్రైట్ డేలైట్ (" + bright + "%)" : "Bright Daylight (" + bright + "%)";
+        return te ? "సమతుల్య లైటింగ్ (" + bright + "%)" : "Balanced Lighting (" + bright + "%)";
+    }
+
+    private String buildPhotoReport(List<ImageLabel> labels, String lighting, int w, int h) {
+        List<String> topTags = new ArrayList<>();
+        StringBuilder detected = new StringBuilder();
+        int limit = Math.min(6, labels.size());
+        for (int i = 0; i < limit; i++) {
+            ImageLabel lbl = labels.get(i);
+            topTags.add(lbl.getText());
+            detected.append("  • ").append(lbl.getText())
+                    .append(" (").append(Math.round(lbl.getConfidence() * 100)).append("%)\n");
+        }
+        String joined = topTags.isEmpty() ? "Creative Scene" : String.join(", ", topTags);
+        suggestedVideoPrompt = teluguMode
+                ? "ఈ ఫోటోలో " + joined + " ఉన్నాయి. మొదటి 3 సెకన్లలో ఆకట్టుకునే హుక్ మరియు ఆకర్షణీయమైన వివరాలతో షార్ట్ వీడియో చూడండి."
+                : "Featuring " + joined + ". Start with a strong 3-second hook and crisp visual highlights.";
+
+        StringBuilder sb = new StringBuilder();
+        if (teluguMode) {
+            sb.append("ఫోటో విశ్లేషణ (On-Device ML Kit)\n");
+            sb.append("================================\n");
+            sb.append("• రిజల్యూషన్: ").append(w).append(" x ").append(h).append("\n");
+            sb.append("• లైటింగ్: ").append(lighting).append("\n\n");
+            sb.append("గుర్తించిన అంశాలు (Detected Objects):\n");
+            sb.append(detected.length() > 0 ? detected.toString() : "  • స్పష్టమైన ఆబ్జెక్ట్ ట్యాగ్స్ కనిపించలేదు.\n");
+            sb.append("\nసూచించిన వీడియో ప్రాంప్ట్:\n").append(suggestedVideoPrompt).append("\n");
+            sb.append("\nసూచించిన ట్యాగ్స్: #TeluguCreator #RSRiya #").append(topTags.isEmpty() ? "Shorts" : topTags.get(0).replaceAll("\\s+", ""));
+        } else {
+            sb.append("PHOTO ANALYSIS (ON-DEVICE ML KIT)\n");
+            sb.append("================================\n");
+            sb.append("• Resolution: ").append(w).append(" x ").append(h).append("\n");
+            sb.append("• Lighting: ").append(lighting).append("\n\n");
+            sb.append("Detected Objects & Themes:\n");
+            sb.append(detected.length() > 0 ? detected.toString() : "  • No high-confidence objects matched.\n");
+            sb.append("\nSuggested Video Prompt:\n").append(suggestedVideoPrompt).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private String buildVideoReport(Map<String, Float> aggregated, List<String> perFrameNotes, long durationMs, int w, int h) {
+        List<String> topTags = new ArrayList<>();
+        for (String key : aggregated.keySet()) {
+            topTags.add(key);
+            if (topTags.size() >= 5) break;
+        }
+        String joined = topTags.isEmpty() ? "Dynamic Video Story" : String.join(", ", topTags);
+        String durFormatted = String.format(Locale.US, "%.1fs", durationMs / 1000.0);
+
+        suggestedVideoPrompt = teluguMode
+                ? durFormatted + " వీడియోలోని ముఖ్య అంశాలు: " + joined + ". బలమైన 3-సెకన్ల హుక్ మరియు ఫాస్ట్ కట్స్ తో అద్భుతమైన షార్ట్ తయారు చేయండి."
+                : "Video highlights (" + durFormatted + "): " + joined + ". Open with a bold 3-second hook and beat-synced cuts.";
+
+        StringBuilder sb = new StringBuilder();
+        if (teluguMode) {
+            sb.append("వీడియో విశ్లేషణ (3 నమూనా ఫ్రేమ్‌లు · ML Kit)\n");
+            sb.append("===========================================\n");
+            sb.append("• నిడివి: ").append(durFormatted).append(" | సైజ్: ").append(w).append(" x ").append(h).append("\n");
+            sb.append("• ప్రధాన అంశాలు: ").append(joined).append("\n\n");
+            for (String note : perFrameNotes) {
+                sb.append("• ").append(note).append("\n");
+            }
+            sb.append("\nసూచించిన వీడియో ప్రాంప్ట్:\n").append(suggestedVideoPrompt).append("\n\n");
+            sb.append("ముఖ్య గమనిక: వీడియోలో మాట్లాడే మాటల పూర్తి Transcript మాత్రం ఇంకా లేదు. దానికి ప్రత్యేక Speech Recognition అవసరం.");
+        } else {
+            sb.append("VIDEO ANALYSIS (3 SAMPLE FRAMES · ML KIT)\n");
+            sb.append("=========================================\n");
+            sb.append("• Duration: ").append(durFormatted).append(" | Size: ").append(w).append(" x ").append(h).append("\n");
+            sb.append("• Top Themes: ").append(joined).append("\n\n");
+            for (String note : perFrameNotes) {
+                sb.append("• ").append(note).append("\n");
+            }
+            sb.append("\nSuggested Video Prompt:\n").append(suggestedVideoPrompt).append("\n\n");
+            sb.append("Note: Full spoken-word audio transcript is not included yet (requires dedicated Speech Recognition).");
+        }
+        return sb.toString();
+    }
+}
+`,
+    },
   ];
 }
+

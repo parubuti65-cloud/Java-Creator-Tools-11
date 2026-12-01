@@ -272,6 +272,7 @@ export const UI_COPY = {
   en: {
     brand: 'RS RIYA',
     navVideo: 'Photo to Video',
+    navAnalyzer: 'Photo & Video Analyzer',
     navTools: '6 Tools',
     navSkills: '11 Skills',
     navAndroid: 'Android & Win11',
@@ -297,6 +298,7 @@ export const UI_COPY = {
   te: {
     brand: 'RS RIYA',
     navVideo: 'ఫొటో టూ వీడియో',
+    navAnalyzer: 'ఫోటో & వీడియో అనలైజర్',
     navTools: '6 టూల్స్',
     navSkills: '11 స్కిల్స్',
     navAndroid: 'ఆండ్రాయిడ్ & Win11',
